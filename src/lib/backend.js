@@ -5,7 +5,27 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config.js';
 import * as local from './db.js';
 
 const BUCKET = 'report-media';
-export const isLive = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase?.createClient);
+const DEMO_KEY = 'vuokrapaska:demo';
+
+// Demo mode is on unless this browser has switched it off in Settings (or Supabase isn't set up at all).
+export const isConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase?.createClient);
+function readDemo() {
+  try {
+    const v = localStorage.getItem(DEMO_KEY);
+    return v === null ? true : v === '1';
+  } catch {
+    return true;
+  }
+}
+export const isDemo = !isConfigured || readDemo();
+export const isLive = !isDemo;
+
+export function setDemoMode(on) {
+  try {
+    localStorage.setItem(DEMO_KEY, on ? '1' : '0');
+  } catch {}
+  location.reload();
+}
 
 let client = null;
 function sb() {

@@ -62,9 +62,49 @@ function SignIn({ onError }) {
   );
 }
 
-function Account({ user, isAdmin, onSignOut }) {
+function Settings({ user, isAdmin, onSignOut, onError }) {
   return (
     <div className="about">
+      <label className="switch-row setting">
+        <span>
+          <strong>Demo mode</strong>
+          <small>
+            {backend.isDemo
+              ? 'On: reports are saved in this browser only. Nothing is shared or uploaded, and no sign-in is needed.'
+              : 'Off: reports are shared with everyone. Posting needs a Google sign-in.'}
+          </small>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          className="switch"
+          checked={backend.isDemo}
+          disabled={!backend.isConfigured}
+          onChange={(e) => backend.setDemoMode(e.target.checked)}
+        />
+      </label>
+      {!backend.isConfigured && <p className="fine">The shared server isn't connected yet, so only demo mode is available.</p>}
+
+      {backend.isLive && (
+        <>
+          <h3>Account</h3>
+          {user ? (
+            <Account user={user} isAdmin={isAdmin} onSignOut={onSignOut} />
+          ) : (
+            <>
+              <p>Sign in to post reports.</p>
+              <GoogleButton onError={onError} />
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function Account({ user, isAdmin, onSignOut }) {
+  return (
+    <div>
       <div className="account-card">
         {user.avatar ? <img src={user.avatar} alt="" referrerPolicy="no-referrer" /> : <span className="avatar">{(user.name || user.email || '?')[0]}</span>}
         <div>
@@ -101,7 +141,8 @@ function About() {
       </p>
       {!backend.isLive && (
         <div className="notice">
-          <strong>Demo mode.</strong> Reports are saved in this browser only, so other people can't see them yet.
+          <strong>Demo mode is on.</strong> Reports are saved in this browser only, so other people can't see them.
+          {backend.isConfigured && ' You can switch it off in Settings (the ⚙︎ button).'}
         </div>
       )}
     </div>
@@ -234,7 +275,7 @@ export default function App() {
     if (c) setFlyTo({ latlng: c.latlng, zoom: 17, t: Date.now() });
   }
 
-  const panelOpen = ['form', 'about', 'signin', 'account'].includes(mode) || (mode === 'browse' && selected);
+  const panelOpen = ['form', 'about', 'signin', 'settings'].includes(mode) || (mode === 'browse' && selected);
   const isOwn = Boolean(selected && user && selected.userId === user.id);
 
   return (
@@ -256,29 +297,23 @@ export default function App() {
             <img src="./icon.svg" alt="" />
             <span>
               VuokraPaska
-              <small>Helsinki</small>
+              <small>{backend.isDemo ? 'Helsinki · Demo' : 'Helsinki'}</small>
             </span>
           </button>
           <SearchBox onPick={handleSearchPick} />
-          {backend.isLive && (
-            <button
-              type="button"
-              className="account-btn"
-              onClick={() => setMode(user ? 'account' : 'signin')}
-              aria-label={user ? 'Your account' : 'Sign in'}
-            >
-              {user?.avatar ? (
-                <img src={user.avatar} alt="" referrerPolicy="no-referrer" />
-              ) : user ? (
-                <span className="avatar">{(user.name || user.email || '?')[0]}</span>
-              ) : (
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <circle cx="12" cy="8" r="4" />
-                  <path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" />
-                </svg>
-              )}
-            </button>
-          )}
+          <button type="button" className="account-btn" onClick={() => setMode('settings')} aria-label="Settings">
+            {user?.avatar ? (
+              <img src={user.avatar} alt="" referrerPolicy="no-referrer" />
+            ) : user ? (
+              <span className="avatar">{(user.name || user.email || '?')[0]}</span>
+            ) : (
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+              </svg>
+            )}
+            {backend.isDemo && <span className="demo-dot" aria-hidden="true" />}
+          </button>
         </div>
         {mode === 'browse' && (
           <div className="filters" role="toolbar" aria-label="Filter by problem">
@@ -360,9 +395,9 @@ export default function App() {
         </Sheet>
       )}
 
-      {mode === 'account' && user && (
-        <Sheet title="Account" onClose={closePanel}>
-          <Account user={user} isAdmin={isAdmin} onSignOut={handleSignOut} />
+      {mode === 'settings' && (
+        <Sheet title="Settings" onClose={closePanel}>
+          <Settings user={user} isAdmin={isAdmin} onSignOut={handleSignOut} onError={setToast} />
         </Sheet>
       )}
 
