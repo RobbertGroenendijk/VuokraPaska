@@ -18,7 +18,7 @@ function pinIcon(category, { selected = false, draft = false } = {}) {
 // Minimal CARTO basemaps (built on OpenStreetMap): light "Positron" and "Dark Matter", following the system theme.
 const darkQuery = window.matchMedia?.('(prefers-color-scheme: dark)');
 const tileUrl = () =>
-  `https://{s}.basemaps.cartocdn.com/${darkQuery?.matches ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png`;
+  'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
 export default function MapView({ complaints, selectedId, placing, draftLatLng, flyTo, onPick, onDraftMove, onSelect }) {
   const elRef = useRef(null);
