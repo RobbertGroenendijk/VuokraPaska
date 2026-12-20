@@ -99,6 +99,7 @@ export default function App() {
     setFilter(null);
     setMode('browse');
     setSelectedId(complaint.id);
+    setFlyTo({ latlng: complaint.latlng, t: Date.now() });
     setToast('Report posted');
   }
 

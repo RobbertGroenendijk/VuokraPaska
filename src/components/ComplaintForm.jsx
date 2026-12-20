@@ -10,6 +10,9 @@ export default function ComplaintForm({ latlng, suggestedAddress, onSubmit, onCa
   const [address, setAddress] = useState('');
   const [addressTouched, setAddressTouched] = useState(false);
   const [unit, setUnit] = useState('');
+  const [viaAgency, setViaAgency] = useState(false);
+  const [agency, setAgency] = useState('');
+  const [landlord, setLandlord] = useState('');
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('');
   const [when, setWhen] = useState(thisMonth());
@@ -74,6 +77,9 @@ export default function ComplaintForm({ latlng, suggestedAddress, onSubmit, onCa
         latlng,
         address: address.trim(),
         unit: unit.trim(),
+        viaAgency,
+        agency: viaAgency ? agency.trim() : '',
+        landlordSurname: landlord.trim(),
         title: title.trim(),
         category,
         when,
@@ -108,6 +114,33 @@ export default function ComplaintForm({ latlng, suggestedAddress, onSubmit, onCa
           Staircase / apartment <span className="optional">optional</span>
         </label>
         <input id="f-unit" value={unit} placeholder="e.g. B 23" onChange={(e) => setUnit(e.target.value)} />
+      </div>
+
+      <div className="field">
+        <label className="switch-row">
+          <span>
+            Rented through an agency? <span className="optional">optional</span>
+          </span>
+          <input type="checkbox" role="switch" className="switch" checked={viaAgency} onChange={(e) => setViaAgency(e.target.checked)} />
+        </label>
+        {viaAgency && (
+          <input
+            aria-label="Agency name"
+            value={agency}
+            maxLength={80}
+            placeholder="Agency name, e.g. Kiinteistömaailma"
+            onChange={(e) => setAgency(e.target.value)}
+            autoFocus
+          />
+        )}
+      </div>
+
+      <div className="field">
+        <label htmlFor="f-landlord">
+          Landlord's surname <span className="optional">optional</span>
+        </label>
+        <input id="f-landlord" value={landlord} maxLength={60} placeholder="e.g. Virtanen" onChange={(e) => setLandlord(e.target.value)} />
+        <p className="hint">Surname only. Leave out first names and contact details.</p>
       </div>
 
       <div className="field" data-field="category">
@@ -194,7 +227,7 @@ export default function ComplaintForm({ latlng, suggestedAddress, onSubmit, onCa
 
       <label className="agree" data-field="agree">
         <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-        <span>This is my own experience. I haven't included people's names, phone numbers or faces.</span>
+        <span>This is my own, truthful experience. I haven't included phone numbers, other contact details or people's faces.</span>
       </label>
       {errors.agree && <p className="field-error">{errors.agree}</p>}
       {errors.submit && <p className="field-error">{errors.submit}</p>}

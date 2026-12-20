@@ -28,6 +28,23 @@ export default function ComplaintDetail({ complaint: c, all, onSelect, onDelete 
         {formatMonth(c.when)}
       </p>
 
+      {(c.viaAgency || c.landlordSurname) && (
+        <dl className="facts">
+          {c.viaAgency && (
+            <div>
+              <dt>Agency</dt>
+              <dd>{c.agency || 'Yes, name not given'}</dd>
+            </div>
+          )}
+          {c.landlordSurname && (
+            <div>
+              <dt>Landlord</dt>
+              <dd>{c.landlordSurname}</dd>
+            </div>
+          )}
+        </dl>
+      )}
+
       <div className="story">
         {c.story.split(/\n{2,}/).map((p, i) => (
           <p key={i}>{p}</p>
