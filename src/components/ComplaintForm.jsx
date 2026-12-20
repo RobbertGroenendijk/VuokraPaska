@@ -1,0 +1,212 @@
+import { useEffect, useRef, useState } from 'react';
+import { CATEGORIES } from '../lib/categories.js';
+import { MAX_BYTES, MAX_FILES, formatBytes, kindOf, prepareImage, uid } from '../lib/media.js';
+import { MediaItem } from './Media.jsx';
+import AudioRecorder from './AudioRecorder.jsx';
+
+const thisMonth = () => new Date().toISOString().slice(0, 7);
+
+export default function ComplaintForm({ latlng, suggestedAddress, onSubmit, onCancel }) {
+  const [address, setAddress] = useState('');
+  const [addressTouched, setAddressTouched] = useState(false);
+  const [unit, setUnit] = useState('');
+  const [title, setTitle] = useState('');
+  const [category, setCategory] = useState('');
+  const [when, setWhen] = useState(thisMonth());
+  const [story, setStory] = useState('');
+  const [media, setMedia] = useState([]);
+  const [agree, setAgree] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [mediaError, setMediaError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const fileRef = useRef(null);
+
+  // Fill in the address found for the pin, unless the user already typed their own.
+  useEffect(() => {
+    if (!addressTouched && suggestedAddress != null) setAddress(suggestedAddress);
+  }, [suggestedAddress, addressTouched]);
+
+  async function addFiles(files) {
+    setMediaError('');
+    const next = [];
+    for (const file of files) {
+      const kind = kindOf(file.type);
+      if (!kind) {
+        setMediaError(`${file.name} isn't a photo, video or audio file.`);
+        continue;
+      }
+      if (file.size > MAX_BYTES) {
+        setMediaError(`${file.name} is ${formatBytes(file.size)}. The limit is ${formatBytes(MAX_BYTES)} per file.`);
+        continue;
+      }
+      const blob = kind === 'image' ? await prepareImage(file) : file;
+      next.push({ id: uid(), kind, name: file.name, type: blob.type || file.type, size: blob.size, blob });
+    }
+    setMedia((m) => {
+      const all = [...m, ...next];
+      if (all.length > MAX_FILES) setMediaError(`You can add up to ${MAX_FILES} files.`);
+      return all.slice(0, MAX_FILES);
+    });
+  }
+
+  function addRecording(blob) {
+    setMedia((m) =>
+      m.length >= MAX_FILES ? m : [...m, { id: uid(), kind: 'audio', name: `Recording ${m.filter((x) => x.kind === 'audio').length + 1}`, type: blob.type, size: blob.size, blob }],
+    );
+  }
+
+  async function submit(e) {
+    e.preventDefault();
+    const errs = {};
+    if (!title.trim()) errs.title = 'Give the report a short title.';
+    if (!category) errs.category = 'Pick what the problem is about.';
+    if (story.trim().length < 20) errs.story = 'Tell a bit more, at least a couple of sentences.';
+    if (!agree) errs.agree = 'Please confirm before posting.';
+    setErrors(errs);
+    if (Object.keys(errs).length) {
+      document.querySelector(`[data-field="${Object.keys(errs)[0]}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    setSaving(true);
+    try {
+      await onSubmit({
+        id: uid(),
+        latlng,
+        address: address.trim(),
+        unit: unit.trim(),
+        title: title.trim(),
+        category,
+        when,
+        story: story.trim(),
+        media,
+        createdAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      setErrors({ submit: err.message || 'Saving failed.' });
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form className="form" onSubmit={submit} noValidate>
+      <div className="field" data-field="address">
+        <label htmlFor="f-address">Address</label>
+        <input
+          id="f-address"
+          value={address}
+          placeholder={suggestedAddress == null ? 'Looking up the address…' : 'Street and number'}
+          onChange={(e) => {
+            setAddress(e.target.value);
+            setAddressTouched(true);
+          }}
+        />
+        <p className="hint">Drag the pin on the map to move it.</p>
+      </div>
+
+      <div className="field">
+        <label htmlFor="f-unit">
+          Staircase / apartment <span className="optional">optional</span>
+        </label>
+        <input id="f-unit" value={unit} placeholder="e.g. B 23" onChange={(e) => setUnit(e.target.value)} />
+      </div>
+
+      <div className="field" data-field="category">
+        <span className="label">What's the problem?</span>
+        <div className="cat-grid" role="radiogroup">
+          {CATEGORIES.map((c) => (
+            <button
+              type="button"
+              key={c.id}
+              role="radio"
+              aria-checked={category === c.id}
+              className={`cat-option${category === c.id ? ' is-on' : ''}`}
+              style={{ '--cat': c.color }}
+              onClick={() => setCategory(c.id)}
+            >
+              <span>{c.emoji}</span>
+              {c.label}
+            </button>
+          ))}
+        </div>
+        {errors.category && <p className="field-error">{errors.category}</p>}
+      </div>
+
+      <div className="field" data-field="title">
+        <label htmlFor="f-title">Title</label>
+        <input id="f-title" value={title} maxLength={90} placeholder="e.g. Black mould behind the wardrobe every winter" onChange={(e) => setTitle(e.target.value)} />
+        {errors.title && <p className="field-error">{errors.title}</p>}
+      </div>
+
+      <div className="field">
+        <label htmlFor="f-when">When did this happen?</label>
+        <input id="f-when" type="month" value={when} max={thisMonth()} onChange={(e) => setWhen(e.target.value)} />
+      </div>
+
+      <div className="field" data-field="story">
+        <label htmlFor="f-story">Your story</label>
+        <textarea
+          id="f-story"
+          rows={7}
+          value={story}
+          maxLength={5000}
+          placeholder="What was wrong, how long did it last, how did the landlord or property manager respond?"
+          onChange={(e) => setStory(e.target.value)}
+        />
+        <p className="hint">{story.length}/5000</p>
+        {errors.story && <p className="field-error">{errors.story}</p>}
+      </div>
+
+      <div className="field">
+        <span className="label">
+          Photos, video or sound <span className="optional">optional</span>
+        </span>
+        {media.length > 0 && (
+          <div className="media-grid is-editing">
+            {media.map((m) => (
+              <div className="media-edit" key={m.id}>
+                <MediaItem item={m} compact />
+                <button type="button" className="remove" aria-label="Remove" onClick={() => setMedia((all) => all.filter((x) => x.id !== m.id))}>
+                  ✕
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="media-actions">
+          <button type="button" className="chip-btn" onClick={() => fileRef.current.click()} disabled={media.length >= MAX_FILES}>
+            📷 Add photos or video
+          </button>
+          <AudioRecorder onDone={addRecording} disabled={media.length >= MAX_FILES} />
+          <input
+            ref={fileRef}
+            type="file"
+            hidden
+            multiple
+            accept="image/*,video/*,audio/*"
+            onChange={(e) => {
+              addFiles([...e.target.files]);
+              e.target.value = '';
+            }}
+          />
+        </div>
+        {mediaError && <p className="field-error">{mediaError}</p>}
+      </div>
+
+      <label className="agree" data-field="agree">
+        <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+        <span>This is my own experience. I haven't included people's names, phone numbers or faces.</span>
+      </label>
+      {errors.agree && <p className="field-error">{errors.agree}</p>}
+      {errors.submit && <p className="field-error">{errors.submit}</p>}
+
+      <div className="form-actions">
+        <button type="button" className="btn btn-ghost" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="submit" className="btn btn-primary" disabled={saving}>
+          {saving ? 'Posting…' : 'Post report'}
+        </button>
+      </div>
+    </form>
+  );
+}

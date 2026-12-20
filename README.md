@@ -1,0 +1,35 @@
+# VuokraPaska
+
+A map of rental housing complaints in Helsinki. Tenants put a pin on the building, tell what went wrong (mould, pests, cold flats, leaks, noise, lost deposits) and add photos, video or sound bites. Future renters can check the map before they sign a lease.
+
+Live: https://robbertgroenendijk.github.io/VuokraPaska/
+
+## Features
+
+- **Map of Helsinki** with OpenStreetMap tiles (Leaflet), limited to the city area.
+- **Address search** inside Helsinki (OpenStreetMap Nominatim).
+- **Report a problem**: tap the building or search its address, drag the pin to adjust, and the street address fills in by itself.
+- **Report form**: category, title, month it happened, story, staircase/apartment, and up to 12 photos, videos or audio files. Sound can be recorded straight from the microphone (max 2 min). Large photos are shrunk before saving.
+- **Report view** with photo lightbox, video and audio players, and a list of other reports at the same address (within 40 m).
+- **Filter** the map by problem type.
+- Works on phones (bottom sheet) and desktops (side panel), light and dark mode.
+
+## Demo mode
+
+The app is currently front-end only. Reports and their media are saved in the visitor's browser (IndexedDB), so other people can't see them yet. To share reports between users, connect a backend such as Supabase (database + file storage). Only `src/lib/db.js` needs to change.
+
+## Development
+
+```bash
+npm install
+npm run dev     # dev server with live rebuild at http://localhost:5173
+npm run build   # production build into docs/
+```
+
+Built with React 19 and esbuild. Leaflet 1.9.4 is loaded from cdnjs in `index.html`. Source code is in `src/`.
+
+## Hosting on GitHub Pages
+
+The built app is committed in `docs/`. In the repo, go to **Settings → Pages**, choose **Deploy from a branch**, then pick `main` and the `/docs` folder.
+
+After making changes, run `npm run build` and commit the updated `docs/` folder.
