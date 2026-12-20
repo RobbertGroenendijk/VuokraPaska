@@ -1,80 +1,109 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BOUNDS, HELSINKI } from '../lib/geo.js';
 import { categoryById } from '../lib/categories.js';
+import { BASE_STYLE_URL, placeholderStyle, themeStyle } from '../lib/mapStyle.js';
 
-// Leaflet is loaded from a CDN in index.html and available as window.L.
-const L = window.L;
+// MapLibre GL is loaded from a CDN in index.html and available as window.maplibregl.
+// Our coordinates are [lat, lng]; MapLibre wants [lng, lat].
+const ml = window.maplibregl;
+const toLngLat = ([lat, lng]) => [lng, lat];
+const darkQuery = window.matchMedia?.('(prefers-color-scheme: dark)');
 
-function pinIcon(category, { selected = false, draft = false } = {}) {
+function pinElement(category, { selected = false, draft = false } = {}) {
   const c = draft ? { emoji: '+', color: '#ff4f3a' } : categoryById(category);
-  return L.divIcon({
-    className: '',
-    html: `<div class="pin${selected ? ' is-selected' : ''}${draft ? ' is-draft' : ''}" style="--pin:${c.color}"><span>${c.emoji}</span></div>`,
-    iconSize: [34, 34],
-    iconAnchor: [17, 17],
-  });
+  const el = document.createElement('div');
+  el.className = `pin${selected ? ' is-selected' : ''}${draft ? ' is-draft' : ''}`;
+  el.style.setProperty('--pin', c.color);
+  el.innerHTML = `<span>${c.emoji}</span>`;
+  return el;
 }
 
-// Minimal CARTO basemaps (built on OpenStreetMap): light "Positron" and "Dark Matter", following the system theme.
-const darkQuery = window.matchMedia?.('(prefers-color-scheme: dark)');
-const tileUrl = () =>
-  'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+function supportsWebGL() {
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
 
 export default function MapView({ complaints, selectedId, placing, draftLatLng, flyTo, onPick, onDraftMove, onSelect }) {
   const elRef = useRef(null);
   const mapRef = useRef(null);
-  const pinsRef = useRef(null);
+  const markersRef = useRef([]);
   const draftRef = useRef(null);
   const live = useRef({});
   live.current = { placing, onPick, onDraftMove, onSelect };
+  const [failed] = useState(() => !ml || !supportsWebGL());
 
   // Create the map once.
   useEffect(() => {
-    if (!L) return;
-    const map = L.map(elRef.current, {
-      zoomControl: false,
-      maxBounds: L.latLngBounds(BOUNDS).pad(0.15),
-      maxBoundsViscosity: 0.8,
-      minZoom: 11,
-    }).setView(HELSINKI, 13);
-    L.control.zoom({ position: 'bottomright' }).addTo(map);
-    const tiles = L.tileLayer(tileUrl(), {
-      maxZoom: 20,
-      subdomains: 'abcd',
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-    }).addTo(map);
-    const onTheme = () => tiles.setUrl(tileUrl());
-    darkQuery?.addEventListener?.('change', onTheme);
-    pinsRef.current = L.layerGroup().addTo(map);
-    map.on('click', (e) => {
-      if (live.current.placing) live.current.onPick([e.latlng.lat, e.latlng.lng]);
+    if (failed) return;
+    const [[s, w], [n, e]] = BOUNDS;
+    const pad = 0.12;
+    const map = new ml.Map({
+      container: elRef.current,
+      style: placeholderStyle(darkQuery?.matches),
+      center: toLngLat(HELSINKI),
+      zoom: 12.5,
+      minZoom: 10.5,
+      maxZoom: 19,
+      maxBounds: [
+        [w - pad, s - pad / 2],
+        [e + pad, n + pad / 2],
+      ],
+      attributionControl: false,
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false,
+    });
+    map.touchZoomRotate.disableRotation();
+    map.addControl(new ml.NavigationControl({ showCompass: false }), 'bottom-right');
+    map.addControl(
+      new ml.AttributionControl({
+        compact: true,
+        customAttribution: '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
+      }),
+      'bottom-left',
+    );
+
+    let base;
+    const applyTheme = () => base && map.setStyle(themeStyle(base, darkQuery?.matches));
+    fetch(BASE_STYLE_URL)
+      .then((r) => r.json())
+      .then((json) => {
+        base = json;
+        applyTheme();
+      })
+      .catch(() => {});
+    darkQuery?.addEventListener?.('change', applyTheme);
+
+    map.on('click', (ev) => {
+      if (ev.originalEvent?.target?.closest?.('.pin')) return;
+      if (live.current.placing) live.current.onPick([ev.lngLat.lat, ev.lngLat.lng]);
     });
     mapRef.current = map;
     return () => {
-      darkQuery?.removeEventListener?.('change', onTheme);
+      darkQuery?.removeEventListener?.('change', applyTheme);
       map.remove();
     };
-  }, []);
+  }, [failed]);
 
   // Complaint pins.
   useEffect(() => {
-    const layer = pinsRef.current;
-    if (!layer) return;
-    layer.clearLayers();
-    for (const c of complaints) {
-      const marker = L.marker(c.latlng, {
-        icon: pinIcon(c.category, { selected: c.id === selectedId }),
-        title: c.title,
-        zIndexOffset: c.id === selectedId ? 1000 : 0,
-        keyboard: true,
-      });
-      marker.on('click', (e) => {
-        L.DomEvent.stopPropagation(e);
+    const map = mapRef.current;
+    if (!map) return;
+    markersRef.current.forEach((m) => m.remove());
+    markersRef.current = complaints.map((c) => {
+      const el = pinElement(c.category, { selected: c.id === selectedId });
+      el.title = c.title;
+      if (c.id === selectedId) el.style.zIndex = 2;
+      el.addEventListener('click', (ev) => {
+        ev.stopPropagation();
         if (!live.current.placing) live.current.onSelect(c.id);
       });
-      layer.addLayer(marker);
-    }
+      return new ml.Marker({ element: el }).setLngLat(toLngLat(c.latlng)).addTo(map);
+    });
   }, [complaints, selectedId]);
 
   // The pin being placed for a new report. It can be dragged to fine-tune the spot.
@@ -87,33 +116,29 @@ export default function MapView({ complaints, selectedId, placing, draftLatLng, 
       return;
     }
     if (!draftRef.current) {
-      draftRef.current = L.marker(draftLatLng, { icon: pinIcon(null, { draft: true }), draggable: true, zIndexOffset: 2000 }).addTo(map);
-      draftRef.current.on('dragend', (e) => {
-        const p = e.target.getLatLng();
+      const el = pinElement(null, { draft: true });
+      el.style.zIndex = 3;
+      draftRef.current = new ml.Marker({ element: el, draggable: true }).setLngLat(toLngLat(draftLatLng)).addTo(map);
+      draftRef.current.on('dragend', (ev) => {
+        const p = ev.target.getLngLat();
         live.current.onDraftMove([p.lat, p.lng]);
       });
     } else {
-      draftRef.current.setLatLng(draftLatLng);
+      draftRef.current.setLngLat(toLngLat(draftLatLng));
     }
   }, [draftLatLng]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!flyTo || !map) return;
-    const zoom = flyTo.zoom ?? map.getZoom();
-    let target = L.latLng(flyTo.latlng);
     // On phones the bottom sheet covers most of the map, so show the spot near the top of the screen.
-    if (window.innerWidth < 860) {
-      const size = map.getSize();
-      const p = map.project(target, zoom);
-      p.y += size.y / 2 - Math.max(110, size.y * 0.13);
-      target = map.unproject(p, zoom);
-    }
-    map.flyTo(target, zoom, { duration: 0.8 });
+    const h = map.getContainer().clientHeight;
+    const offsetY = window.innerWidth < 860 ? -(h / 2 - Math.max(110, h * 0.13)) : 0;
+    map.flyTo({ center: toLngLat(flyTo.latlng), zoom: flyTo.zoom ?? map.getZoom(), offset: [0, offsetY], duration: 900, essential: true });
   }, [flyTo]);
 
-  if (!L) {
-    return <div className="map map-error">The map couldn't load. Check your connection and reload the page.</div>;
+  if (failed) {
+    return <div className="map map-error">The map couldn't load. Check your connection, or try another browser.</div>;
   }
   return <div ref={elRef} className={`map${placing ? ' is-placing' : ''}`} aria-label="Map of Helsinki" />;
 }

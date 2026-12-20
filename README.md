@@ -6,7 +6,7 @@ Live: https://robbertgroenendijk.github.io/VuokraPaska/
 
 ## Features
 
-- **Map of Helsinki** with OpenStreetMap tiles (Leaflet), limited to the city area.
+- **Map of Helsinki**: a minimal vector map (MapLibre GL + OpenFreeMap Positron, recoloured in `src/lib/mapStyle.js`) that follows light/dark mode, limited to the city area.
 - **Address search** inside Helsinki (OpenStreetMap Nominatim).
 - **Report a problem**: tap the building or search its address, drag the pin to adjust, and the street address fills in by itself.
 - **Report form**: category, title, month it happened, story, staircase/apartment, and up to 12 photos, videos or audio files. Sound can be recorded straight from the microphone (max 2 min). Large photos are shrunk before saving.
@@ -26,7 +26,7 @@ npm run dev     # dev server with live rebuild at http://localhost:5173
 npm run build   # production build into docs/
 ```
 
-Built with React 19 and esbuild. Leaflet 1.9.4 is loaded from cdnjs in `index.html`. Source code is in `src/`.
+Built with React 19 and esbuild. MapLibre GL 5.24.2 is loaded from cdnjs in `index.html`. Map tiles come from OpenFreeMap (free, no API key). Source code is in `src/`.
 
 ## Hosting on GitHub Pages
 
