@@ -11,8 +11,11 @@ function formatMonth(ym) {
   return new Date(y, m - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 }
 
-export default function ComplaintDetail({ complaint: c, all, onSelect, onDelete }) {
+// isOwn: the signed-in user wrote it. canDelete: own report, admin, or demo mode. canFlag: someone else's report.
+export default function ComplaintDetail({ complaint: c, all, onSelect, onDelete, onFlag, isOwn, canDelete, canFlag }) {
   const [photo, setPhoto] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [flagged, setFlagged] = useState(false);
   const cat = categoryById(c.category);
   const nearby = all.filter((o) => o.id !== c.id && distanceMeters(o.latlng, c.latlng) <= NEARBY_METERS);
 
@@ -75,13 +78,33 @@ export default function ComplaintDetail({ complaint: c, all, onSelect, onDelete 
         </section>
       )}
 
-      <button
-        type="button"
-        className="btn btn-danger-ghost"
-        onClick={() => confirm('Delete this report? This cannot be undone.') && onDelete(c.id)}
-      >
-        Delete report
-      </button>
+      <p className="posted">Posted {new Date(c.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+
+      <div className="detail-actions">
+        {canDelete && (
+          <button
+            type="button"
+            className="btn btn-danger-ghost"
+            disabled={busy}
+            onClick={async () => {
+              if (!confirm(isOwn ? 'Delete your report? This cannot be undone.' : 'Delete this report as admin? This cannot be undone.')) return;
+              setBusy(true);
+              try {
+                await onDelete(c);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {isOwn ? 'Delete my report' : 'Delete report'}
+          </button>
+        )}
+        {canFlag && (
+          <button type="button" className="btn btn-quiet" disabled={flagged} onClick={async () => (await onFlag(c)) && setFlagged(true)}>
+            {flagged ? 'Thanks, we will take a look' : 'Report this post'}
+          </button>
+        )}
+      </div>
 
       {photo && <Lightbox url={photo} onClose={() => setPhoto(null)} />}
     </article>

@@ -1,0 +1,162 @@
+// One place for saving and loading reports.
+// With Supabase keys in src/config.js, reports are shared with everyone and posting needs a Google sign-in.
+// Without them, the app falls back to demo mode: reports stay in this browser (see db.js).
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config.js';
+import * as local from './db.js';
+
+const BUCKET = 'report-media';
+export const isLive = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase?.createClient);
+
+let client = null;
+function sb() {
+  client ??= window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+  });
+  return client;
+}
+
+function friendly(error) {
+  const msg = error?.message || String(error);
+  if (/5 reports per day/.test(msg)) return 'You can post at most 5 reports per day. Try again tomorrow.';
+  if (/JWT|not authenticated|row-level security/i.test(msg)) return 'Please sign in again and retry.';
+  if (/Payload too large|exceeded the maximum/i.test(msg)) return 'One of the files is too large (max 50 MB).';
+  if (/Failed to fetch|NetworkError/i.test(msg)) return 'No connection to the server. Check your internet and try again.';
+  return msg;
+}
+
+const publicUrl = (path) => sb().storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+
+function fromRow(r) {
+  return {
+    id: r.id,
+    userId: r.user_id,
+    createdAt: r.created_at,
+    latlng: [r.lat, r.lng],
+    address: r.address,
+    unit: r.unit,
+    viaAgency: r.via_agency,
+    agency: r.agency,
+    category: r.category,
+    title: r.title,
+    when: r.happened_on,
+    story: r.story,
+    media: (r.media || []).map((m) => ({ ...m, url: publicUrl(m.path) })),
+  };
+}
+
+function extension(m) {
+  const fromName = /\.([a-z0-9]{1,5})$/i.exec(m.name || '')?.[1];
+  const fromType = { 'audio/mp4': 'm4a', 'audio/mpeg': 'mp3', 'image/jpeg': 'jpg', 'video/quicktime': 'mov' }[m.type] || m.type?.split('/')[1]?.split(';')[0];
+  return (fromName || fromType || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5);
+}
+
+// ---------- Reports ----------
+
+export async function listReports() {
+  if (!isLive) {
+    const rows = await local.listComplaints();
+    return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+  const { data, error } = await sb().from('reports').select('*').order('created_at', { ascending: false }).limit(5000);
+  if (error) throw new Error(friendly(error));
+  return data.map(fromRow);
+}
+
+// draft: the form's report, with media items holding Blobs. onProgress(done, total) reports upload progress.
+export async function createReport(draft, onProgress = () => {}) {
+  if (!isLive) {
+    await local.saveComplaint(draft);
+    return draft;
+  }
+  const { data: auth } = await sb().auth.getUser();
+  const user = auth?.user;
+  if (!user) throw new Error('Please sign in to post.');
+
+  const id = crypto.randomUUID();
+  const uploaded = [];
+  const media = [];
+  try {
+    for (const [i, m] of draft.media.entries()) {
+      onProgress(i, draft.media.length);
+      const path = `${user.id}/${id}/${m.id}.${extension(m)}`;
+      const { error } = await sb().storage.from(BUCKET).upload(path, m.blob, { contentType: m.type || undefined, upsert: false });
+      if (error) throw error;
+      uploaded.push(path);
+      media.push({ id: m.id, kind: m.kind, name: m.name, type: m.type, size: m.size, path });
+    }
+    onProgress(draft.media.length, draft.media.length);
+    const { data, error } = await sb()
+      .from('reports')
+      .insert({
+        id,
+        lat: draft.latlng[0],
+        lng: draft.latlng[1],
+        address: draft.address,
+        unit: draft.unit,
+        via_agency: draft.viaAgency,
+        agency: draft.agency,
+        category: draft.category,
+        title: draft.title,
+        happened_on: draft.when || null,
+        story: draft.story,
+        media,
+      })
+      .select()
+      .single();
+    if (error) throw error;
+    return fromRow(data);
+  } catch (e) {
+    if (uploaded.length) await sb().storage.from(BUCKET).remove(uploaded);
+    throw new Error(friendly(e));
+  }
+}
+
+export async function deleteReport(report) {
+  if (!isLive) return local.deleteComplaint(report.id);
+  const { error } = await sb().from('reports').delete().eq('id', report.id);
+  if (error) throw new Error(friendly(error));
+  const paths = (report.media || []).map((m) => m.path).filter(Boolean);
+  if (paths.length) await sb().storage.from(BUCKET).remove(paths);
+}
+
+export async function flagReport(reportId, reason) {
+  const { error } = await sb().from('report_flags').insert({ report_id: reportId, reason: reason.slice(0, 500) });
+  if (error && error.code !== '23505') throw new Error(friendly(error)); // 23505: already flagged by this user
+}
+
+// ---------- Sign-in ----------
+
+const toUser = (u) => u && { id: u.id, email: u.email, name: u.user_metadata?.full_name || u.user_metadata?.name || '', avatar: u.user_metadata?.avatar_url || '' };
+
+// Calls back with the signed-in user (or null) now and whenever it changes. Returns an unsubscribe function.
+export function watchUser(callback) {
+  if (!isLive) {
+    callback(null);
+    return () => {};
+  }
+  sb()
+    .auth.getSession()
+    .then(({ data }) => callback(toUser(data.session?.user)));
+  const { data } = sb().auth.onAuthStateChange((_event, session) => {
+    callback(toUser(session?.user));
+    // Tidy the address bar after returning from Google.
+    if (/[?&](code|error)=/.test(location.search)) history.replaceState(null, '', location.pathname);
+  });
+  return () => data.subscription.unsubscribe();
+}
+
+export async function signInWithGoogle() {
+  const redirectTo = location.origin + location.pathname;
+  const { error } = await sb().auth.signInWithOAuth({ provider: 'google', options: { redirectTo } });
+  if (error) throw new Error(friendly(error));
+}
+
+export async function signOut() {
+  await sb().auth.signOut();
+}
+
+export async function checkAdmin(user) {
+  if (!isLive || !user) return false;
+  const { data } = await sb().from('admins').select('user_id').eq('user_id', user.id).maybeSingle();
+  return Boolean(data);
+}

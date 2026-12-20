@@ -13,7 +13,8 @@ export function useObjectUrl(blob) {
 }
 
 export function MediaItem({ item, onOpen, compact = false }) {
-  const url = useObjectUrl(item.blob);
+  const blobUrl = useObjectUrl(item.blob);
+  const url = item.url || blobUrl;
   if (!url) return <div className={`media media-${item.kind}`} />;
   if (item.kind === 'image') {
     return (

@@ -331,6 +331,38 @@ h1, h2, h3 { margin: 0; line-height: 1.2; letter-spacing: -0.02em; }
 .nearby strong { display: block; font-size: 14px; font-weight: 600; }
 .nearby small { color: var(--muted); font-size: 12px; }
 
+/* ---------- Account & sign-in ---------- */
+.account-btn {
+  flex: none; width: 46px; height: 46px; border: 0; border-radius: 14px; padding: 0; overflow: hidden;
+  display: grid; place-items: center; box-shadow: var(--shadow-sm);
+  background: var(--glass); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+}
+.account-btn svg { width: 20px; height: 20px; fill: none; stroke: var(--ink-2); stroke-width: 2; stroke-linecap: round; }
+.account-btn img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+.avatar {
+  display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+  background: var(--accent); color: #fff; font-weight: 600; text-transform: uppercase; font-size: 14px;
+}
+.btn-google {
+  display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin: 6px 0 14px;
+  background: var(--solid); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line), var(--shadow-sm);
+}
+.btn-google:hover { background: var(--fill); }
+.btn-google svg { width: 20px; height: 20px; }
+.btn-block { width: 100%; }
+.btn-quiet { background: none; color: var(--muted); height: 38px; padding: 0 12px; font-size: 14px; font-weight: 500; }
+.btn-quiet:hover:not(:disabled) { background: var(--fill); color: var(--ink); }
+.fine { font-size: 13px; color: var(--muted); line-height: 1.5; }
+.account-card { display: flex; align-items: center; gap: 12px; background: var(--fill); border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+.account-card img, .account-card .avatar { width: 40px; height: 40px; border-radius: 50%; flex: none; }
+.account-card div { flex: 1; min-width: 0; }
+.account-card strong { display: block; color: var(--ink); font-weight: 600; }
+.account-card small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-badge { font-size: 12px; font-weight: 600; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); padding: 3px 9px; border-radius: 999px; }
+.posted { font-size: 13px; color: var(--muted); margin: 18px 0 0; }
+.detail-actions { display: flex; flex-wrap: wrap; gap: 4px; margin: 14px 0 0 -12px; }
+.detail-actions .btn-danger-ghost { margin: 0; }
+
 /* ---------- About ---------- */
 .about { line-height: 1.6; color: var(--ink-2); font-size: 15px; }
 .about p { margin: 0 0 14px; }

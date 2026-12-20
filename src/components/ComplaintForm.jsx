@@ -69,7 +69,7 @@ export default function ComplaintForm({ latlng, suggestedAddress, onSubmit, onCa
       document.querySelector(`[data-field="${Object.keys(errs)[0]}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
-    setSaving(true);
+    setSaving('Posting…');
     try {
       await onSubmit({
         id: uid(),
@@ -84,7 +84,7 @@ export default function ComplaintForm({ latlng, suggestedAddress, onSubmit, onCa
         story: story.trim(),
         media,
         createdAt: new Date().toISOString(),
-      });
+      }, (done, total) => setSaving(total && done < total ? `Uploading ${done + 1} of ${total}…` : 'Posting…'));
     } catch (err) {
       setErrors({ submit: err.message || 'Saving failed.' });
       setSaving(false);
@@ -226,8 +226,8 @@ export default function ComplaintForm({ latlng, suggestedAddress, onSubmit, onCa
         <button type="button" className="btn btn-ghost" onClick={onCancel}>
           Cancel
         </button>
-        <button type="submit" className="btn btn-primary" disabled={saving}>
-          {saving ? 'Posting…' : 'Post report'}
+        <button type="submit" className="btn btn-primary" disabled={Boolean(saving)}>
+          {saving || 'Post report'}
         </button>
       </div>
     </form>

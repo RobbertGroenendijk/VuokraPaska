@@ -4,7 +4,7 @@ import SearchBox from './components/SearchBox.jsx';
 import ComplaintForm from './components/ComplaintForm.jsx';
 import ComplaintDetail from './components/ComplaintDetail.jsx';
 import { CATEGORIES } from './lib/categories.js';
-import { deleteComplaint, listComplaints, saveComplaint } from './lib/db.js';
+import * as backend from './lib/backend.js';
 import { reverseGeocode } from './lib/geo.js';
 
 function Sheet({ title, onClose, children }) {
@@ -21,6 +21,66 @@ function Sheet({ title, onClose, children }) {
   );
 }
 
+function GoogleButton({ onError }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      className="btn btn-google"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          await backend.signInWithGoogle();
+        } catch (e) {
+          onError(e.message);
+          setBusy(false);
+        }
+      }}
+    >
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+        <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+        <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+        <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+      </svg>
+      {busy ? 'Opening Google…' : 'Continue with Google'}
+    </button>
+  );
+}
+
+function SignIn({ onError }) {
+  return (
+    <div className="about">
+      <p>Sign in to post a report. Reading reports doesn't need an account.</p>
+      <GoogleButton onError={onError} />
+      <p className="fine">
+        Your name and email are never shown on reports. Your account only lets you delete your own reports later, and helps us
+        stop spam.
+      </p>
+    </div>
+  );
+}
+
+function Account({ user, isAdmin, onSignOut }) {
+  return (
+    <div className="about">
+      <div className="account-card">
+        {user.avatar ? <img src={user.avatar} alt="" referrerPolicy="no-referrer" /> : <span className="avatar">{(user.name || user.email || '?')[0]}</span>}
+        <div>
+          <strong>{user.name || 'Signed in'}</strong>
+          <small>{user.email}</small>
+        </div>
+        {isAdmin && <span className="admin-badge">Admin</span>}
+      </div>
+      <p className="fine">Only you can see this. Reports never show your name or email.</p>
+      <button type="button" className="btn btn-ghost btn-block" onClick={onSignOut}>
+        Sign out
+      </button>
+    </div>
+  );
+}
+
 function About() {
   return (
     <div className="about">
@@ -30,34 +90,60 @@ function About() {
       </p>
       <h3>How to add a report</h3>
       <ol>
-        <li>Tap <strong>Report a problem</strong>.</li>
+        <li>Tap <strong>Report a problem</strong>{backend.isLive && ' and sign in with Google'}.</li>
         <li>Tap the building on the map, or search its address.</li>
         <li>Write what happened and add photos, video or a sound recording.</li>
       </ol>
       <h3>Keep it fair</h3>
-      <p>Describe your own experience. Leave out names, phone numbers and faces of other people.</p>
-      <div className="notice">
-        <strong>Early version.</strong> Reports are saved in this browser only, so other people can't see them yet.
-      </div>
+      <p>
+        Describe your own experience. Leave out names, contact details and faces of other people. Spot a post that breaks
+        this? Open it and tap <strong>Report this post</strong>.
+      </p>
+      {!backend.isLive && (
+        <div className="notice">
+          <strong>Demo mode.</strong> Reports are saved in this browser only, so other people can't see them yet.
+        </div>
+      )}
     </div>
   );
 }
 
 export default function App() {
   const [complaints, setComplaints] = useState([]);
-  const [mode, setMode] = useState('browse'); // browse | placing | form | about
+  const [mode, setMode] = useState('browse'); // browse | placing | form | about | signin | account
   const [selectedId, setSelectedId] = useState(null);
   const [draft, setDraft] = useState(null); // { latlng, address }
   const [filter, setFilter] = useState(null);
   const [flyTo, setFlyTo] = useState(null);
   const [toast, setToast] = useState('');
+  const [user, setUser] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const lookupId = useRef(0);
 
-  useEffect(() => {
-    listComplaints()
-      .then((rows) => setComplaints(rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt))))
-      .catch(() => setToast("Couldn't open saved reports in this browser."));
+  const load = useCallback(() => {
+    backend
+      .listReports()
+      .then(setComplaints)
+      .catch((e) => setToast(backend.isLive ? `Couldn't load reports. ${e.message}` : "Couldn't open saved reports in this browser."));
   }, []);
+
+  useEffect(() => {
+    load();
+    // Pick up new reports from others when coming back to the tab.
+    const onVisible = () => document.visibilityState === 'visible' && backend.isLive && load();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [load]);
+
+  useEffect(
+    () =>
+      backend.watchUser((u) => {
+        setUser(u);
+        backend.checkAdmin(u).then(setIsAdmin);
+        if (u) setMode((m) => (m === 'signin' ? 'placing' : m));
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (!toast) return;
@@ -83,7 +169,7 @@ export default function App() {
   function startReport() {
     setSelectedId(null);
     setDraft(null);
-    setMode('placing');
+    setMode(backend.isLive && !user ? 'signin' : 'placing');
   }
 
   function closePanel() {
@@ -92,22 +178,48 @@ export default function App() {
     setSelectedId(null);
   }
 
-  async function handleSubmit(complaint) {
-    await saveComplaint(complaint);
-    setComplaints((all) => [complaint, ...all]);
+  async function handleSubmit(report, onProgress) {
+    const saved = await backend.createReport(report, onProgress);
+    setComplaints((all) => [saved, ...all]);
     setDraft(null);
     setFilter(null);
     setMode('browse');
-    setSelectedId(complaint.id);
-    setFlyTo({ latlng: complaint.latlng, t: Date.now() });
+    setSelectedId(saved.id);
+    setFlyTo({ latlng: saved.latlng, t: Date.now() });
     setToast('Report posted');
   }
 
-  async function handleDelete(id) {
-    await deleteComplaint(id);
-    setComplaints((all) => all.filter((c) => c.id !== id));
-    setSelectedId(null);
-    setToast('Report deleted');
+  async function handleDelete(report) {
+    try {
+      await backend.deleteReport(report);
+      setComplaints((all) => all.filter((c) => c.id !== report.id));
+      setSelectedId(null);
+      setToast('Report deleted');
+    } catch (e) {
+      setToast(e.message);
+    }
+  }
+
+  async function handleFlag(report) {
+    if (!user) {
+      setMode('signin');
+      return false;
+    }
+    const reason = prompt("What's wrong with this post? (optional)");
+    if (reason === null) return false;
+    try {
+      await backend.flagReport(report.id, reason);
+      return true;
+    } catch (e) {
+      setToast(e.message);
+      return false;
+    }
+  }
+
+  async function handleSignOut() {
+    await backend.signOut();
+    setMode('browse');
+    setToast('Signed out');
   }
 
   function handleSearchPick(r) {
@@ -122,7 +234,8 @@ export default function App() {
     if (c) setFlyTo({ latlng: c.latlng, zoom: 17, t: Date.now() });
   }
 
-  const panelOpen = mode === 'form' || mode === 'about' || (mode === 'browse' && selected);
+  const panelOpen = ['form', 'about', 'signin', 'account'].includes(mode) || (mode === 'browse' && selected);
+  const isOwn = Boolean(selected && user && selected.userId === user.id);
 
   return (
     <div className={`app${panelOpen ? ' has-panel' : ''}`}>
@@ -147,6 +260,25 @@ export default function App() {
             </span>
           </button>
           <SearchBox onPick={handleSearchPick} />
+          {backend.isLive && (
+            <button
+              type="button"
+              className="account-btn"
+              onClick={() => setMode(user ? 'account' : 'signin')}
+              aria-label={user ? 'Your account' : 'Sign in'}
+            >
+              {user?.avatar ? (
+                <img src={user.avatar} alt="" referrerPolicy="no-referrer" />
+              ) : user ? (
+                <span className="avatar">{(user.name || user.email || '?')[0]}</span>
+              ) : (
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="8" r="4" />
+                  <path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" />
+                </svg>
+              )}
+            </button>
+          )}
         </div>
         {mode === 'browse' && (
           <div className="filters" role="toolbar" aria-label="Filter by problem">
@@ -202,13 +334,35 @@ export default function App() {
 
       {mode === 'browse' && selected && (
         <Sheet title="Report" onClose={closePanel}>
-          <ComplaintDetail key={selected.id} complaint={selected} all={complaints} onSelect={select} onDelete={handleDelete} />
+          <ComplaintDetail
+            key={selected.id}
+            complaint={selected}
+            all={complaints}
+            onSelect={select}
+            onDelete={handleDelete}
+            onFlag={handleFlag}
+            isOwn={isOwn}
+            canDelete={!backend.isLive || isOwn || isAdmin}
+            canFlag={backend.isLive && !isOwn}
+          />
         </Sheet>
       )}
 
       {mode === 'about' && (
         <Sheet title="About" onClose={closePanel}>
           <About />
+        </Sheet>
+      )}
+
+      {mode === 'signin' && (
+        <Sheet title="Sign in" onClose={closePanel}>
+          <SignIn onError={setToast} />
+        </Sheet>
+      )}
+
+      {mode === 'account' && user && (
+        <Sheet title="Account" onClose={closePanel}>
+          <Account user={user} isAdmin={isAdmin} onSignOut={handleSignOut} />
         </Sheet>
       )}
 
