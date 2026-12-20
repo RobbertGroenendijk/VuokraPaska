@@ -13,7 +13,7 @@ export default function ComplaintForm({ latlng, suggestedAddress, onSubmit, onCa
   const [viaAgency, setViaAgency] = useState(false);
   const [agency, setAgency] = useState('');
   const [title, setTitle] = useState('');
-  const [category, setCategory] = useState('');
+  const [categories, setCategories] = useState([]);
   const [when, setWhen] = useState(thisMonth());
   const [story, setStory] = useState('');
   const [media, setMedia] = useState([]);
@@ -61,7 +61,7 @@ export default function ComplaintForm({ latlng, suggestedAddress, onSubmit, onCa
     e.preventDefault();
     const errs = {};
     if (!title.trim()) errs.title = 'Give the report a short title.';
-    if (!category) errs.category = 'Pick what the problem is about.';
+    if (!categories.length) errs.category = 'Pick at least one problem.';
     if (story.trim().length < 20) errs.story = 'Tell a bit more, at least a couple of sentences.';
     if (!agree) errs.agree = 'Please confirm before posting.';
     setErrors(errs);
@@ -79,7 +79,8 @@ export default function ComplaintForm({ latlng, suggestedAddress, onSubmit, onCa
         viaAgency,
         agency: viaAgency ? agency.trim() : '',
         title: title.trim(),
-        category,
+        category: categories[0],
+        categories,
         when,
         story: story.trim(),
         media,
@@ -134,17 +135,19 @@ export default function ComplaintForm({ latlng, suggestedAddress, onSubmit, onCa
       </div>
 
       <div className="field" data-field="category">
-        <span className="label">What's the problem?</span>
-        <div className="cat-grid" role="radiogroup">
+        <span className="label">
+          What's the problem? <span className="optional">pick all that apply</span>
+        </span>
+        <div className="cat-grid" role="group" aria-label="Problems">
           {CATEGORIES.map((c) => (
             <button
               type="button"
               key={c.id}
-              role="radio"
-              aria-checked={category === c.id}
-              className={`cat-option${category === c.id ? ' is-on' : ''}`}
+              role="checkbox"
+              aria-checked={categories.includes(c.id)}
+              className={`cat-option${categories.includes(c.id) ? ' is-on' : ''}`}
               style={{ '--cat': c.color }}
-              onClick={() => setCategory(c.id)}
+              onClick={() => setCategories((cs) => (cs.includes(c.id) ? cs.filter((x) => x !== c.id) : [...cs, c.id]))}
             >
               <span>{c.emoji}</span>
               {c.label}

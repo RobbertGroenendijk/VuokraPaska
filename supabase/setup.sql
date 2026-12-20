@@ -24,6 +24,15 @@ create table if not exists public.reports (
 );
 create index if not exists reports_created_at_idx on public.reports (created_at desc);
 
+-- A report can be about several problems. `category` stays the main one (the first in the list).
+alter table public.reports add column if not exists categories text[] not null default '{}';
+alter table public.reports drop constraint if exists reports_categories_check;
+alter table public.reports add constraint reports_categories_check check (
+  cardinality(categories) between 1 and 8
+  and categories <@ array['mould', 'pests', 'heating', 'water', 'noise', 'landlord', 'repairs', 'other']::text[]
+  and category = categories[1]
+);
+
 -------------------------------------------------------------------------------
 -- Admins (you). Add yourself after your first sign-in, see the bottom of this file.
 -------------------------------------------------------------------------------

@@ -387,3 +387,9 @@ input.switch:disabled { opacity: 0.6; cursor: not-allowed; }
 .segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 3px; border-radius: 11px; background: var(--fill-hover); }
 .segmented button { height: 34px; border: 0; border-radius: 8px; background: none; font-size: 14px; font-weight: 500; color: var(--ink-2); transition: background 0.15s; }
 .segmented button.is-on { background: var(--solid); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.pin { position: relative; }
+.pin-extra {
+  position: absolute; top: -6px; right: -8px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
+  background: var(--ink); color: var(--bg); border: 2px solid #fff; font: 700 10px/14px 'Geist', system-ui, sans-serif; text-align: center;
+}

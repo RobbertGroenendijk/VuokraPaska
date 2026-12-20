@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { BOUNDS, HELSINKI } from '../lib/geo.js';
-import { categoryById } from '../lib/categories.js';
+import { categoriesOf, categoryById } from '../lib/categories.js';
 import { BASE_STYLE_URL, placeholderStyle, themeStyle } from '../lib/mapStyle.js';
 import { isDark, onThemeChange } from '../lib/theme.js';
 
@@ -9,12 +9,12 @@ import { isDark, onThemeChange } from '../lib/theme.js';
 const ml = window.maplibregl;
 const toLngLat = ([lat, lng]) => [lng, lat];
 
-function pinElement(category, { selected = false, draft = false } = {}) {
+function pinElement(category, { selected = false, draft = false, extra = 0 } = {}) {
   const c = draft ? { emoji: '+', color: '#ff4f3a' } : categoryById(category);
   const el = document.createElement('div');
   el.className = `pin${selected ? ' is-selected' : ''}${draft ? ' is-draft' : ''}`;
   el.style.setProperty('--pin', c.color);
-  el.innerHTML = `<span>${c.emoji}</span>`;
+  el.innerHTML = `<span>${c.emoji}</span>${extra ? `<b class="pin-extra">+${extra}</b>` : ''}`;
   return el;
 }
 
@@ -96,7 +96,8 @@ export default function MapView({ complaints, selectedId, placing, draftLatLng, 
     if (!map) return;
     markersRef.current.forEach((m) => m.remove());
     markersRef.current = complaints.map((c) => {
-      const el = pinElement(c.category, { selected: c.id === selectedId });
+      const cats = categoriesOf(c);
+      const el = pinElement(cats[0], { selected: c.id === selectedId, extra: cats.length - 1 });
       el.title = c.title;
       if (c.id === selectedId) el.style.zIndex = 2;
       el.addEventListener('click', (ev) => {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { categoryById } from '../lib/categories.js';
+import { categoriesOf, categoryById } from '../lib/categories.js';
 import { distanceMeters } from '../lib/geo.js';
 import { Lightbox, MediaItem } from './Media.jsx';
 
@@ -16,14 +16,20 @@ export default function ComplaintDetail({ complaint: c, all, onSelect, onDelete,
   const [photo, setPhoto] = useState(null);
   const [busy, setBusy] = useState(false);
   const [flagged, setFlagged] = useState(false);
-  const cat = categoryById(c.category);
   const nearby = all.filter((o) => o.id !== c.id && distanceMeters(o.latlng, c.latlng) <= NEARBY_METERS);
 
   return (
     <article className="detail">
-      <span className="badge" style={{ '--cat': cat.color }}>
-        {cat.emoji} {cat.label}
-      </span>
+      <div className="badges">
+        {categoriesOf(c).map((id) => {
+          const cat = categoryById(id);
+          return (
+            <span key={id} className="badge" style={{ '--cat': cat.color }}>
+              {cat.emoji} {cat.label}
+            </span>
+          );
+        })}
+      </div>
       <h2>{c.title}</h2>
       <p className="meta">
         {[c.address, c.unit].filter(Boolean).join(' · ') || 'Address not given'}
@@ -61,7 +67,7 @@ export default function ComplaintDetail({ complaint: c, all, onSelect, onDelete,
           </h3>
           <ul>
             {nearby.map((o) => {
-              const oc = categoryById(o.category);
+              const oc = categoryById(categoriesOf(o)[0]);
               return (
                 <li key={o.id}>
                   <button type="button" onClick={() => onSelect(o.id)}>

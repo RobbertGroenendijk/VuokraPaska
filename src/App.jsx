@@ -3,7 +3,7 @@ import MapView from './components/MapView.jsx';
 import SearchBox from './components/SearchBox.jsx';
 import ComplaintForm from './components/ComplaintForm.jsx';
 import ComplaintDetail from './components/ComplaintDetail.jsx';
-import { CATEGORIES } from './lib/categories.js';
+import { CATEGORIES, categoriesOf } from './lib/categories.js';
 import * as backend from './lib/backend.js';
 import { reverseGeocode } from './lib/geo.js';
 import { getChoice, setChoice } from './lib/theme.js';
@@ -222,7 +222,7 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  const visible = useMemo(() => (filter ? complaints.filter((c) => c.category === filter) : complaints), [complaints, filter]);
+  const visible = useMemo(() => (filter ? complaints.filter((c) => categoriesOf(c).includes(filter)) : complaints), [complaints, filter]);
   const selected = complaints.find((c) => c.id === selectedId);
 
   const placeDraft = useCallback((latlng, knownAddress, { zoom, fly = true } = {}) => {
@@ -351,7 +351,7 @@ export default function App() {
               All <span className="count">{complaints.length}</span>
             </button>
             {CATEGORIES.map((c) => {
-              const n = complaints.filter((x) => x.category === c.id).length;
+              const n = complaints.filter((x) => categoriesOf(x).includes(c.id)).length;
               return (
                 <button
                   type="button"

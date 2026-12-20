@@ -10,3 +10,6 @@ export const CATEGORIES = [
 ];
 
 export const categoryById = (id) => CATEGORIES.find((c) => c.id === id) ?? CATEGORIES[CATEGORIES.length - 1];
+
+// A report can have several problem types. Older reports only have `category`.
+export const categoriesOf = (report) => (report.categories?.length ? report.categories : [report.category].filter(Boolean));
