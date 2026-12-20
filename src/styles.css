@@ -393,3 +393,11 @@ input.switch:disabled { opacity: 0.6; cursor: not-allowed; }
   position: absolute; top: -6px; right: -8px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
   background: var(--ink); color: var(--bg); border: 2px solid #fff; font: 700 10px/14px 'Geist', system-ui, sans-serif; text-align: center;
 }
+.segmented-2 { grid-template-columns: 1fr 1fr; }
+.date-range { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.date-range label { display: flex; flex-direction: column; gap: 4px; font-weight: 400; min-width: 0; }
+.date-range small { font-size: 12px; color: var(--muted); }
+.date-range input { min-width: 0; width: 100%; padding: 12px 10px; }
+.field input:disabled { opacity: 0.5; }
+.check-row { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; color: var(--ink-2); cursor: pointer; }
+.field .check-row input { width: 18px; height: 18px; margin: 0; padding: 0; flex: none; accent-color: var(--accent); }

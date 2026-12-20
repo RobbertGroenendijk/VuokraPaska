@@ -12,6 +12,15 @@ function formatMonth(ym) {
 }
 
 // isOwn: the signed-in user wrote it. canDelete: own report, admin, or demo mode. canFlag: someone else's report.
+// "March 2025", "January – March 2025", "December 2025 – February 2026" or "Since May 2025 (ongoing)".
+function formatPeriod(c) {
+  if (c.ongoing) return `Since ${formatMonth(c.when)} (still ongoing)`;
+  if (!c.whenEnd || c.whenEnd === c.when) return formatMonth(c.when);
+  const sameYear = c.when.slice(0, 4) === c.whenEnd.slice(0, 4);
+  const start = sameYear ? new Date(+c.when.slice(0, 4), +c.when.slice(5) - 1, 1).toLocaleDateString('en-GB', { month: 'long' }) : formatMonth(c.when);
+  return `${start} – ${formatMonth(c.whenEnd)}`;
+}
+
 export default function ComplaintDetail({ complaint: c, all, onSelect, onDelete, onFlag, isOwn, canDelete, canFlag }) {
   const [photo, setPhoto] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -34,7 +43,7 @@ export default function ComplaintDetail({ complaint: c, all, onSelect, onDelete,
       <p className="meta">
         {[c.address, c.unit].filter(Boolean).join(' · ') || 'Address not given'}
         <br />
-        {formatMonth(c.when)}
+        {formatPeriod(c)}
       </p>
 
       {c.viaAgency && (
@@ -74,7 +83,7 @@ export default function ComplaintDetail({ complaint: c, all, onSelect, onDelete,
                     <span>{oc.emoji}</span>
                     <span>
                       <strong>{o.title}</strong>
-                      <small>{formatMonth(o.when)}</small>
+                      <small>{formatPeriod(o)}</small>
                     </span>
                   </button>
                 </li>

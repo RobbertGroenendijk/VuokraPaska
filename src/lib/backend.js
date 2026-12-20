@@ -60,6 +60,8 @@ function fromRow(r) {
     categories: r.categories?.length ? r.categories : [r.category],
     title: r.title,
     when: r.happened_on,
+    whenEnd: r.happened_until,
+    ongoing: r.ongoing,
     story: r.story,
     media: (r.media || []).map((m) => ({ ...m, url: publicUrl(m.path) })),
   };
@@ -120,6 +122,8 @@ export async function createReport(draft, onProgress = () => {}) {
         categories: draft.categories,
         title: draft.title,
         happened_on: draft.when || null,
+        happened_until: draft.whenEnd || null,
+        ongoing: Boolean(draft.ongoing),
         story: draft.story,
         media,
       })

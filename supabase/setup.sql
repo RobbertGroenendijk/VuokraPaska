@@ -33,6 +33,14 @@ alter table public.reports add constraint reports_categories_check check (
   and category = categories[1]
 );
 
+-- When it happened: one month (happened_on), a period (happened_on – happened_until), or ongoing since happened_on.
+alter table public.reports add column if not exists happened_until text check (happened_until ~ '^\d{4}-\d{2}$');
+alter table public.reports add column if not exists ongoing boolean not null default false;
+alter table public.reports drop constraint if exists reports_period_check;
+alter table public.reports add constraint reports_period_check check (
+  happened_until is null or (happened_on is not null and happened_until >= happened_on and not ongoing)
+);
+
 -------------------------------------------------------------------------------
 -- Admins (you). Add yourself after your first sign-in, see the bottom of this file.
 -------------------------------------------------------------------------------

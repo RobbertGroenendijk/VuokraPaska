@@ -15,6 +15,9 @@ export default function ComplaintForm({ latlng, suggestedAddress, onSubmit, onCa
   const [title, setTitle] = useState('');
   const [categories, setCategories] = useState([]);
   const [when, setWhen] = useState(thisMonth());
+  const [whenMode, setWhenMode] = useState('single'); // single | period
+  const [whenEnd, setWhenEnd] = useState(thisMonth());
+  const [ongoing, setOngoing] = useState(false);
   const [story, setStory] = useState('');
   const [media, setMedia] = useState([]);
   const [agree, setAgree] = useState(false);
@@ -62,6 +65,8 @@ export default function ComplaintForm({ latlng, suggestedAddress, onSubmit, onCa
     const errs = {};
     if (!title.trim()) errs.title = 'Give the report a short title.';
     if (!categories.length) errs.category = 'Pick at least one problem.';
+    if (!when) errs.when = 'Pick a month.';
+    else if (whenMode === 'period' && !ongoing && (!whenEnd || whenEnd < when)) errs.when = 'The end month must be the same as or after the start month.';
     if (story.trim().length < 20) errs.story = 'Tell a bit more, at least a couple of sentences.';
     if (!agree) errs.agree = 'Please confirm before posting.';
     setErrors(errs);
@@ -82,6 +87,8 @@ export default function ComplaintForm({ latlng, suggestedAddress, onSubmit, onCa
         category: categories[0],
         categories,
         when,
+        whenEnd: whenMode === 'period' && !ongoing ? whenEnd : null,
+        ongoing: whenMode === 'period' && ongoing,
         story: story.trim(),
         media,
         createdAt: new Date().toISOString(),
@@ -163,9 +170,39 @@ export default function ComplaintForm({ latlng, suggestedAddress, onSubmit, onCa
         {errors.title && <p className="field-error">{errors.title}</p>}
       </div>
 
-      <div className="field">
-        <label htmlFor="f-when">When did this happen?</label>
-        <input id="f-when" type="month" value={when} max={thisMonth()} onChange={(e) => setWhen(e.target.value)} />
+      <div className="field" data-field="when">
+        <span className="label">When did this happen?</span>
+        <div className="segmented segmented-2" role="radiogroup" aria-label="Single month or period">
+          {[
+            ['single', 'One month'],
+            ['period', 'Period'],
+          ].map(([id, label]) => (
+            <button key={id} type="button" role="radio" aria-checked={whenMode === id} className={whenMode === id ? 'is-on' : ''} onClick={() => setWhenMode(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {whenMode === 'single' ? (
+          <input aria-label="Month" type="month" value={when} max={thisMonth()} onChange={(e) => setWhen(e.target.value)} />
+        ) : (
+          <>
+            <div className="date-range">
+              <label>
+                <small>From</small>
+                <input type="month" value={when} max={thisMonth()} onChange={(e) => setWhen(e.target.value)} />
+              </label>
+              <label>
+                <small>To</small>
+                <input type="month" value={ongoing ? '' : whenEnd} min={when} max={thisMonth()} disabled={ongoing} onChange={(e) => setWhenEnd(e.target.value)} />
+              </label>
+            </div>
+            <label className="check-row">
+              <input type="checkbox" checked={ongoing} onChange={(e) => setOngoing(e.target.checked)} />
+              <span>Still ongoing</span>
+            </label>
+          </>
+        )}
+        {errors.when && <p className="field-error">{errors.when}</p>}
       </div>
 
       <div className="field" data-field="story">
