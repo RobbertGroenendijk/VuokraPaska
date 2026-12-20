@@ -3,7 +3,7 @@
   "short_name": "VuokraPaska",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#1a1714",
-  "theme_color": "#1a1714",
+  "background_color": "#fafafa",
+  "theme_color": "#fafafa",
   "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
 }

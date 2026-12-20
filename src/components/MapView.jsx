@@ -6,14 +6,19 @@ import { categoryById } from '../lib/categories.js';
 const L = window.L;
 
 function pinIcon(category, { selected = false, draft = false } = {}) {
-  const c = draft ? { emoji: '+', color: '#1a1714' } : categoryById(category);
+  const c = draft ? { emoji: '+', color: '#ff4f3a' } : categoryById(category);
   return L.divIcon({
     className: '',
     html: `<div class="pin${selected ? ' is-selected' : ''}${draft ? ' is-draft' : ''}" style="--pin:${c.color}"><span>${c.emoji}</span></div>`,
-    iconSize: [38, 46],
-    iconAnchor: [19, 44],
+    iconSize: [34, 34],
+    iconAnchor: [17, 17],
   });
 }
+
+// Minimal CARTO basemaps (built on OpenStreetMap): light "Positron" and "Dark Matter", following the system theme.
+const darkQuery = window.matchMedia?.('(prefers-color-scheme: dark)');
+const tileUrl = () =>
+  `https://{s}.basemaps.cartocdn.com/${darkQuery?.matches ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png`;
 
 export default function MapView({ complaints, selectedId, placing, draftLatLng, flyTo, onPick, onDraftMove, onSelect }) {
   const elRef = useRef(null);
@@ -33,16 +38,23 @@ export default function MapView({ complaints, selectedId, placing, draftLatLng, 
       minZoom: 11,
     }).setView(HELSINKI, 13);
     L.control.zoom({ position: 'bottomright' }).addTo(map);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    const tiles = L.tileLayer(tileUrl(), {
+      maxZoom: 20,
+      subdomains: 'abcd',
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
     }).addTo(map);
+    const onTheme = () => tiles.setUrl(tileUrl());
+    darkQuery?.addEventListener?.('change', onTheme);
     pinsRef.current = L.layerGroup().addTo(map);
     map.on('click', (e) => {
       if (live.current.placing) live.current.onPick([e.latlng.lat, e.latlng.lng]);
     });
     mapRef.current = map;
-    return () => map.remove();
+    return () => {
+      darkQuery?.removeEventListener?.('change', onTheme);
+      map.remove();
+    };
   }, []);
 
   // Complaint pins.
