@@ -15,13 +15,13 @@ function pinIcon(category, { selected = false, draft = false } = {}) {
   });
 }
 
-export default function MapView({ complaints, selectedId, placing, draftLatLng, flyTo, onPick, onSelect }) {
+export default function MapView({ complaints, selectedId, placing, draftLatLng, flyTo, onPick, onDraftMove, onSelect }) {
   const elRef = useRef(null);
   const mapRef = useRef(null);
   const pinsRef = useRef(null);
   const draftRef = useRef(null);
   const live = useRef({});
-  live.current = { placing, onPick, onSelect };
+  live.current = { placing, onPick, onDraftMove, onSelect };
 
   // Create the map once.
   useEffect(() => {
@@ -78,7 +78,7 @@ export default function MapView({ complaints, selectedId, placing, draftLatLng, 
       draftRef.current = L.marker(draftLatLng, { icon: pinIcon(null, { draft: true }), draggable: true, zIndexOffset: 2000 }).addTo(map);
       draftRef.current.on('dragend', (e) => {
         const p = e.target.getLatLng();
-        live.current.onPick([p.lat, p.lng]);
+        live.current.onDraftMove([p.lat, p.lng]);
       });
     } else {
       draftRef.current.setLatLng(draftLatLng);
@@ -86,7 +86,18 @@ export default function MapView({ complaints, selectedId, placing, draftLatLng, 
   }, [draftLatLng]);
 
   useEffect(() => {
-    if (flyTo && mapRef.current) mapRef.current.flyTo(flyTo.latlng, flyTo.zoom ?? 17, { duration: 0.8 });
+    const map = mapRef.current;
+    if (!flyTo || !map) return;
+    const zoom = flyTo.zoom ?? map.getZoom();
+    let target = L.latLng(flyTo.latlng);
+    // On phones the bottom sheet covers most of the map, so show the spot near the top of the screen.
+    if (window.innerWidth < 860) {
+      const size = map.getSize();
+      const p = map.project(target, zoom);
+      p.y += size.y / 2 - Math.max(110, size.y * 0.13);
+      target = map.unproject(p, zoom);
+    }
+    map.flyTo(target, zoom, { duration: 0.8 });
   }, [flyTo]);
 
   if (!L) {

@@ -68,10 +68,11 @@ export default function App() {
   const visible = useMemo(() => (filter ? complaints.filter((c) => c.category === filter) : complaints), [complaints, filter]);
   const selected = complaints.find((c) => c.id === selectedId);
 
-  const placeDraft = useCallback((latlng, knownAddress) => {
+  const placeDraft = useCallback((latlng, knownAddress, { zoom, fly = true } = {}) => {
     const id = ++lookupId.current;
     setDraft({ latlng, address: knownAddress ?? null });
     setMode('form');
+    if (fly) setFlyTo({ latlng, zoom, t: Date.now() });
     if (knownAddress == null) {
       reverseGeocode(latlng)
         .catch(() => '')
@@ -109,8 +110,8 @@ export default function App() {
   }
 
   function handleSearchPick(r) {
-    setFlyTo({ latlng: r.latlng, zoom: 18, t: Date.now() });
-    if (mode === 'placing' || mode === 'form') placeDraft(r.latlng, r.label);
+    if (mode === 'placing' || mode === 'form') placeDraft(r.latlng, r.label, { zoom: 18 });
+    else setFlyTo({ latlng: r.latlng, zoom: 18, t: Date.now() });
   }
 
   function select(id) {
@@ -131,6 +132,7 @@ export default function App() {
         draftLatLng={draft?.latlng}
         flyTo={flyTo}
         onPick={(ll) => placeDraft(ll)}
+        onDraftMove={(ll) => placeDraft(ll, undefined, { fly: false })}
         onSelect={select}
       />
 
