@@ -73,6 +73,16 @@ create trigger reports_daily_limit before insert on public.reports
   for each row execute function public.limit_reports_per_day();
 
 -------------------------------------------------------------------------------
+-- Let the website reach these tables (the access rules below decide what each visitor may do).
+-------------------------------------------------------------------------------
+grant usage on schema public to anon, authenticated;
+grant select on public.reports to anon, authenticated;
+grant insert, update, delete on public.reports to authenticated;
+grant select on public.admins to authenticated;
+grant select, insert, delete on public.report_flags to authenticated;
+grant execute on function public.is_admin() to anon, authenticated;
+
+-------------------------------------------------------------------------------
 -- Access rules (Row Level Security)
 -------------------------------------------------------------------------------
 alter table public.reports enable row level security;
