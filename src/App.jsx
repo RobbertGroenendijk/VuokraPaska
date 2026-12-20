@@ -6,6 +6,7 @@ import ComplaintDetail from './components/ComplaintDetail.jsx';
 import { CATEGORIES } from './lib/categories.js';
 import * as backend from './lib/backend.js';
 import { reverseGeocode } from './lib/geo.js';
+import { getChoice, setChoice } from './lib/theme.js';
 
 function Sheet({ title, onClose, children }) {
   return (
@@ -62,9 +63,38 @@ function SignIn({ onError }) {
   );
 }
 
+const THEMES = [
+  { id: 'system', label: 'System' },
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
+];
+
 function Settings({ user, isAdmin, onSignOut, onError }) {
+  const [theme, setTheme] = useState(getChoice);
   return (
     <div className="about">
+      <div className="setting setting-col">
+        <strong>Appearance</strong>
+        <div className="segmented" role="radiogroup" aria-label="Appearance">
+          {THEMES.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="radio"
+              aria-checked={theme === t.id}
+              className={theme === t.id ? 'is-on' : ''}
+              onClick={() => {
+                setChoice(t.id);
+                setTheme(t.id);
+              }}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <small>System follows your phone or computer's light/dark setting.</small>
+      </div>
+
       <label className="switch-row setting">
         <span>
           <strong>Demo mode</strong>

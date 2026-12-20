@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { BOUNDS, HELSINKI } from '../lib/geo.js';
 import { categoryById } from '../lib/categories.js';
 import { BASE_STYLE_URL, placeholderStyle, themeStyle } from '../lib/mapStyle.js';
+import { isDark, onThemeChange } from '../lib/theme.js';
 
 // MapLibre GL is loaded from a CDN in index.html and available as window.maplibregl.
 // Our coordinates are [lat, lng]; MapLibre wants [lng, lat].
 const ml = window.maplibregl;
 const toLngLat = ([lat, lng]) => [lng, lat];
-const darkQuery = window.matchMedia?.('(prefers-color-scheme: dark)');
 
 function pinElement(category, { selected = false, draft = false } = {}) {
   const c = draft ? { emoji: '+', color: '#ff4f3a' } : categoryById(category);
@@ -43,7 +43,7 @@ export default function MapView({ complaints, selectedId, placing, draftLatLng, 
     const pad = 0.12;
     const map = new ml.Map({
       container: elRef.current,
-      style: placeholderStyle(darkQuery?.matches),
+      style: placeholderStyle(isDark()),
       center: toLngLat(HELSINKI),
       zoom: 12.5,
       minZoom: 10.5,
@@ -68,15 +68,16 @@ export default function MapView({ complaints, selectedId, placing, draftLatLng, 
     );
 
     let base;
-    const applyTheme = () => base && map.setStyle(themeStyle(base, darkQuery?.matches));
+    const applyTheme = () => base && map.setStyle(themeStyle(base, isDark()));
     fetch(BASE_STYLE_URL)
       .then((r) => r.json())
       .then((json) => {
+        if (!Array.isArray(json?.layers)) return;
         base = json;
         applyTheme();
       })
       .catch(() => {});
-    darkQuery?.addEventListener?.('change', applyTheme);
+    const stopWatching = onThemeChange(applyTheme);
 
     map.on('click', (ev) => {
       if (ev.originalEvent?.target?.closest?.('.pin')) return;
@@ -84,7 +85,7 @@ export default function MapView({ complaints, selectedId, placing, draftLatLng, 
     });
     mapRef.current = map;
     return () => {
-      darkQuery?.removeEventListener?.('change', applyTheme);
+      stopWatching();
       map.remove();
     };
   }, [failed]);

@@ -4,8 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e0e10" />
+    <meta name="theme-color" content="#fafafa" />
+    <script>
+      // Apply the saved light/dark choice before the page paints (see src/lib/theme.js).
+      (function () {
+        var c = 'system';
+        try { c = localStorage.getItem('vuokrapaska:theme') || 'system'; } catch (e) {}
+        var dark = c === 'dark' || (c !== 'light' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#0e0e10' : '#fafafa');
+      })();
+    </script>
     <meta name="description" content="Rental housing complaints on a map of Helsinki. Check an apartment before you sign." />
     <title>VuokraPaska · Helsinki</title>
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
@@ -19,10 +28,10 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.24.2/maplibre-gl.min.css" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.24.2/maplibre-gl.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
-    <link rel="stylesheet" href="./app-A3OAQWBJ.css" />
+    <link rel="stylesheet" href="./app-WE4ILMSO.css" />
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="./app-TIQNDEWS.js"></script>
+    <script type="module" src="./app-TXGB43XQ.js"></script>
   </body>
 </html>

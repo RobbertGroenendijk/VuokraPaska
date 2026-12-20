@@ -4,8 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e0e10" />
+    <meta name="theme-color" content="#fafafa" />
+    <script>
+      // Apply the saved light/dark choice before the page paints (see src/lib/theme.js).
+      (function () {
+        var c = 'system';
+        try { c = localStorage.getItem('vuokrapaska:theme') || 'system'; } catch (e) {}
+        var dark = c === 'dark' || (c !== 'light' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#0e0e10' : '#fafafa');
+      })();
+    </script>
     <meta name="description" content="Rental housing complaints on a map of Helsinki. Check an apartment before you sign." />
     <title>VuokraPaska · Helsinki</title>
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />

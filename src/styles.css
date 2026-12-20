@@ -24,8 +24,8 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+/* Dark tokens. data-theme is set on <html> by src/lib/theme.js (System follows the device setting). */
+:root[data-theme='dark'] {
     --bg: #0e0e10;
     --glass: rgba(24, 24, 27, 0.78);
     --solid: #18181b;
@@ -40,7 +40,6 @@
     --shadow-sm: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 2px 8px rgba(0, 0, 0, 0.4);
     --shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 12px 32px -6px rgba(0, 0, 0, 0.6);
     color-scheme: dark;
-  }
 }
 
 * { box-sizing: border-box; }
@@ -75,11 +74,9 @@ h1, h2, h3 { margin: 0; line-height: 1.2; letter-spacing: -0.02em; }
 .maplibregl-ctrl-group button { width: 38px; height: 38px; }
 .maplibregl-ctrl-group button + button { border-top: 1px solid var(--line); }
 .maplibregl-ctrl-group button:not(:disabled):hover { background: var(--fill); }
-@media (prefers-color-scheme: dark) {
-  .maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: invert(1); }
-  .maplibregl-ctrl-attrib.maplibregl-compact { background: var(--glass); color: var(--muted); }
-  .maplibregl-ctrl-attrib-button { filter: invert(1); }
-}
+[data-theme='dark'] .maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: invert(1); }
+[data-theme='dark'] .maplibregl-ctrl-attrib.maplibregl-compact { background: var(--glass); color: var(--muted); }
+[data-theme='dark'] .maplibregl-ctrl-attrib-button { filter: invert(1); }
 .maplibregl-ctrl-attrib.maplibregl-compact { box-shadow: var(--shadow-sm); }
 .maplibregl-ctrl-attrib a { color: var(--muted); }
 .maplibregl-marker { cursor: pointer; }
@@ -384,3 +381,9 @@ input.switch:checked:focus { background: var(--accent); }
 .setting small { color: var(--muted); font-size: 13px; line-height: 1.45; }
 .setting input.switch { margin-top: 2px; }
 input.switch:disabled { opacity: 0.6; cursor: not-allowed; }
+.setting-col { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+.setting-col strong { color: var(--ink); font-weight: 600; font-size: 15px; }
+.setting-col small { color: var(--muted); font-size: 13px; line-height: 1.45; }
+.segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 3px; border-radius: 11px; background: var(--fill-hover); }
+.segmented button { height: 34px; border: 0; border-radius: 8px; background: none; font-size: 14px; font-weight: 500; color: var(--ink-2); transition: background 0.15s; }
+.segmented button.is-on { background: var(--solid); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); }
