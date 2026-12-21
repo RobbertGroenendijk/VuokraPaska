@@ -77,25 +77,99 @@ create table if not exists public.report_flags (
 );
 
 -------------------------------------------------------------------------------
--- Anti-spam: at most 5 new reports per person per 24 hours.
+-- Anti-spam: at most 3 reports per 12 months, per account AND per IP address.
+-- IP addresses are never stored as-is: only a salted SHA-256 hash, in a private schema the website can't read.
+-- Deleting a report does not give a post back (the log keeps the entry).
 -------------------------------------------------------------------------------
-create or replace function public.limit_reports_per_day()
+create extension if not exists pgcrypto with schema extensions;
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+
+create table if not exists private.settings (key text primary key, value text not null);
+insert into private.settings (key, value) values ('ip_salt', encode(extensions.gen_random_bytes(32), 'hex'))
+on conflict (key) do nothing;
+
+create table if not exists private.post_log (
+  id         bigint generated always as identity primary key,
+  report_id  uuid references public.reports (id) on delete set null,
+  user_id    uuid,
+  ip_hash    text,
+  created_at timestamptz not null default now()
+);
+create index if not exists post_log_user_idx on private.post_log (user_id, created_at);
+create index if not exists post_log_ip_idx on private.post_log (ip_hash, created_at);
+-- Locked: no policies, so only the database itself (and you in the dashboard) can read these.
+alter table private.settings enable row level security;
+alter table private.post_log enable row level security;
+
+-- Hash of the visitor's IP address for this request (null if unknown).
+create or replace function private.request_ip_hash()
+returns text
+language plpgsql stable security definer
+set search_path = ''
+as $$
+declare
+  h json := nullif(current_setting('request.headers', true), '')::json;
+  ip text;
+begin
+  ip := coalesce(nullif(h ->> 'cf-connecting-ip', ''), nullif(trim(split_part(h ->> 'x-forwarded-for', ',', 1)), ''));
+  if ip is null then return null; end if;
+  return encode(extensions.digest(ip || (select value from private.settings where key = 'ip_salt'), 'sha256'), 'hex');
+end;
+$$;
+
+-- How many reports this visitor may still post in the coming 12 months (0–3). The app checks this before uploading.
+create or replace function public.posts_remaining()
+returns int
+language plpgsql stable security definer
+set search_path = ''
+as $$
+declare
+  ip text := private.request_ip_hash();
+  used int;
+begin
+  select count(*) into used from private.post_log
+  where created_at > now() - interval '1 year'
+    and (user_id = auth.uid() or (ip is not null and ip_hash = ip));
+  return greatest(0, 3 - used);
+end;
+$$;
+revoke all on function public.posts_remaining() from public, anon;
+grant execute on function public.posts_remaining() to authenticated;
+
+create or replace function private.check_post_limit()
 returns trigger
 language plpgsql security definer
-set search_path = public
+set search_path = ''
 as $$
 begin
-  if (select count(*) from public.reports
-      where user_id = new.user_id and created_at > now() - interval '24 hours') >= 5 then
-    raise exception 'You can post at most 5 reports per day.';
+  if public.posts_remaining() <= 0 then
+    raise exception 'You can post at most 3 reports per year.';
   end if;
   return new;
 end;
 $$;
 
+create or replace function private.log_post()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  insert into private.post_log (report_id, user_id, ip_hash) values (new.id, new.user_id, private.request_ip_hash());
+  return new;
+end;
+$$;
+
+-- Replaces the older 5-per-day limit.
 drop trigger if exists reports_daily_limit on public.reports;
-create trigger reports_daily_limit before insert on public.reports
-  for each row execute function public.limit_reports_per_day();
+drop function if exists public.limit_reports_per_day();
+drop trigger if exists reports_yearly_limit on public.reports;
+create trigger reports_yearly_limit before insert on public.reports
+  for each row execute function private.check_post_limit();
+drop trigger if exists reports_log on public.reports;
+create trigger reports_log after insert on public.reports
+  for each row execute function private.log_post();
 
 -------------------------------------------------------------------------------
 -- Let the website reach these tables (the access rules below decide what each visitor may do).

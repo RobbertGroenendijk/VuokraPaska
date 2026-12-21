@@ -139,15 +139,22 @@ function Settings({ user, isAdmin, onSignOut, onError, samplesOn, onSamples }) {
 
       {backend.isLive && (
         <>
-          <h3>Account</h3>
-          {user ? (
+          <h3>Posting</h3>
+          {user && !user.isAnonymous ? (
             <Account user={user} isAdmin={isAdmin} onSignOut={onSignOut} />
           ) : (
             <>
-              <p>Sign in to post reports.</p>
-              <GoogleButton onError={onError} />
+              <p>
+                No account needed: you post anonymously. Your posts are linked to this browser, so you can delete them later from
+                here (not from another phone or after clearing your browser data).
+              </p>
+              {isAdmin && <p className="admin-badge">Admin</p>}
             </>
           )}
+          <p className="fine">
+            Everyone can post up to {backend.MAX_POSTS_PER_YEAR} reports per 12 months. To prevent spam this is checked per browser and per
+            internet connection; we store a scrambled code of your IP address, never the address itself.
+          </p>
         </>
       )}
     </div>
@@ -208,6 +215,7 @@ export default function App() {
   const [selectedId, setSelectedId] = useState(null);
   const [justPostedId, setJustPostedId] = useState(null); // outlined in the building view
   const [flagTarget, setFlagTarget] = useState(null); // post being reported
+  const [remaining, setRemaining] = useState(null); // posts left this year (shared mode)
   const [flagged, setFlagged] = useState(() => backend.flaggedIds());
   const [draft, setDraft] = useState(null); // { latlng, address }
   const [filter, setFilter] = useState(null);
@@ -276,10 +284,24 @@ export default function App() {
     }
   }, []);
 
-  function startReport() {
+  async function startReport() {
     setSelectedId(null);
     setDraft(null);
-    setMode(backend.isLive && !user ? 'signin' : 'placing');
+    if (backend.isLive) {
+      // Anonymous account is created here if needed; then check the yearly limit before letting people write.
+      try {
+        const left = await backend.postsRemaining();
+        setRemaining(left);
+        if (left <= 0) {
+          setToast(`You've already posted ${backend.MAX_POSTS_PER_YEAR} reports in the last 12 months.`);
+          return;
+        }
+      } catch (e) {
+        setToast(e.message);
+        return;
+      }
+    }
+    setMode('placing');
   }
 
   function closePanel() {
@@ -290,6 +312,7 @@ export default function App() {
 
   async function handleSubmit(report, onProgress) {
     const saved = await backend.createReport(report, onProgress);
+    if (backend.isLive) setRemaining((n) => Math.max(0, (n ?? backend.MAX_POSTS_PER_YEAR) - 1));
     setComplaints((all) => [saved, ...all]);
     setDraft(null);
     setFilter(null);
@@ -314,13 +337,7 @@ export default function App() {
   }
 
   function handleFlag(report) {
-    // Shared reports can only be reported by signed-in users (stops abuse of the report button).
-    if (backend.isLive && !user) {
-      setToast('Sign in to report a post');
-      setMode('signin');
-      return;
-    }
-    setFlagTarget(report);
+    setFlagTarget(report); // in shared mode an anonymous account is created when the report is sent
   }
 
   async function sendFlag(reason) {
@@ -443,7 +460,7 @@ export default function App() {
 
       {mode === 'form' && draft && (
         <Sheet title="New report" onClose={closePanel}>
-          <ComplaintForm latlng={draft.latlng} suggestedAddress={draft.address} onSubmit={handleSubmit} onCancel={closePanel} />
+          <ComplaintForm latlng={draft.latlng} suggestedAddress={draft.address} onSubmit={handleSubmit} onCancel={closePanel} remaining={backend.isLive ? remaining : null} />
         </Sheet>
       )}
 

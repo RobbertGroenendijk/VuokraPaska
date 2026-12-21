@@ -6,7 +6,7 @@ import AudioRecorder from './AudioRecorder.jsx';
 
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 
-export default function ComplaintForm({ latlng, suggestedAddress, onSubmit, onCancel }) {
+export default function ComplaintForm({ latlng, suggestedAddress, onSubmit, onCancel, remaining }) {
   const [address, setAddress] = useState('');
   const [addressTouched, setAddressTouched] = useState(false);
   const [unit, setUnit] = useState('');
@@ -133,6 +133,11 @@ export default function ComplaintForm({ latlng, suggestedAddress, onSubmit, onCa
 
   return (
     <form className="form" onSubmit={submit} noValidate>
+      {remaining != null && Number.isFinite(remaining) && (
+        <p className="quota">
+          You can post {remaining} more {remaining === 1 ? 'report' : 'reports'} in the next 12 months.
+        </p>
+      )}
       <div className="field" data-field="address">
         <label htmlFor="f-address">Address</label>
         <input

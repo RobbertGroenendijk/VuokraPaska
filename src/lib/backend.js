@@ -37,11 +37,34 @@ function sb() {
 
 function friendly(error) {
   const msg = error?.message || String(error);
-  if (/5 reports per day/.test(msg)) return 'You can post at most 5 reports per day. Try again tomorrow.';
+  if (/3 reports per year/.test(msg)) return LIMIT_MESSAGE;
+  if (/anonymous sign-ins are disabled/i.test(msg)) return 'Posting is switched off on the server right now.';
   if (/JWT|not authenticated|row-level security/i.test(msg)) return 'Please sign in again and retry.';
   if (/Payload too large|exceeded the maximum/i.test(msg)) return 'One of the files is too large (max 50 MB).';
   if (/Failed to fetch|NetworkError/i.test(msg)) return 'No connection to the server. Check your internet and try again.';
   return msg;
+}
+
+export const MAX_POSTS_PER_YEAR = 3;
+const LIMIT_MESSAGE = `You've already posted ${MAX_POSTS_PER_YEAR} reports in the last 12 months. That's the limit, to keep the map fair.`;
+
+// Everyone posts with an invisible anonymous account, created the first time it's needed.
+// It lives in this browser, which is what lets people delete their own posts later.
+async function ensureUser() {
+  const { data } = await sb().auth.getSession();
+  if (data.session?.user) return data.session.user;
+  const { data: created, error } = await sb().auth.signInAnonymously();
+  if (error) throw new Error(friendly(error));
+  return created.user;
+}
+
+// How many reports this browser/connection may still post in the coming 12 months.
+export async function postsRemaining() {
+  if (!isLive) return Infinity;
+  await ensureUser();
+  const { data, error } = await sb().rpc('posts_remaining');
+  if (error) throw new Error(friendly(error));
+  return data;
 }
 
 const publicUrl = (path) => sb().storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
@@ -93,9 +116,9 @@ export async function createReport(draft, onProgress = () => {}) {
     await local.saveComplaint(draft);
     return draft;
   }
-  const { data: auth } = await sb().auth.getUser();
-  const user = auth?.user;
-  if (!user) throw new Error('Please sign in to post.');
+  const user = await ensureUser();
+  // Check the yearly limit before uploading anything.
+  if ((await postsRemaining()) <= 0) throw new Error(LIMIT_MESSAGE);
 
   const id = crypto.randomUUID();
   const uploaded = [];
@@ -163,6 +186,7 @@ export function flaggedIds() {
 // Demo mode: kept in this browser only, so the flow can be tried out.
 export async function flagReport(reportId, reason) {
   if (isLive) {
+    await ensureUser();
     const { error } = await sb().from('report_flags').insert({ report_id: reportId, reason: reason.slice(0, 500) });
     if (error && error.code !== '23505') throw new Error(friendly(error)); // 23505: already reported by this user
   } else {
@@ -179,7 +203,7 @@ export async function flagReport(reportId, reason) {
 
 // ---------- Sign-in ----------
 
-const toUser = (u) => u && { id: u.id, email: u.email, name: u.user_metadata?.full_name || u.user_metadata?.name || '', avatar: u.user_metadata?.avatar_url || '' };
+const toUser = (u) => u && { id: u.id, isAnonymous: Boolean(u.is_anonymous), email: u.email, name: u.user_metadata?.full_name || u.user_metadata?.name || '', avatar: u.user_metadata?.avatar_url || '' };
 
 // Calls back with the signed-in user (or null) now and whenever it changes. Returns an unsubscribe function.
 export function watchUser(callback) {
