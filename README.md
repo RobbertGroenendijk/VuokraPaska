@@ -33,3 +33,10 @@ Built with React 19 and esbuild. MapLibre GL 5.24.2 is loaded from cdnjs in `ind
 The built app is committed in `docs/`. In the repo, go to **Settings → Pages**, choose **Deploy from a branch**, then pick `main` and the `/docs` folder.
 
 After making changes, run `npm run build` and commit the updated `docs/` folder.
+
+## Posting and anti-spam
+
+- Nobody needs an account: the site signs people in with an invisible **Supabase anonymous account** the first time they post or report a post. Their posts are tied to that browser, so they can delete them there.
+- Everyone can post at most **3 reports per 12 months**, checked by the database (trigger `reports_yearly_limit`) both per anonymous account and per IP address. Clearing browser data or using a private window doesn't reset it.
+- IP addresses are only stored as salted SHA-256 hashes in `private.post_log`, which the website can't read. Deleted posts still count towards the limit.
+- Recommended before launch: turn on CAPTCHA (Cloudflare Turnstile) under Authentication → Attack Protection, so bots can't mass-create anonymous accounts.
