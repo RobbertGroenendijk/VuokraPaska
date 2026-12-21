@@ -9,12 +9,13 @@ import { isDark, onThemeChange } from '../lib/theme.js';
 const ml = window.maplibregl;
 const toLngLat = ([lat, lng]) => [lng, lat];
 
-function pinElement(category, { selected = false, draft = false, extra = 0 } = {}) {
+function pinElement(category, { selected = false, draft = false, extra = 0, count = 1 } = {}) {
   const c = draft ? { emoji: '+', color: '#ff4f3a' } : categoryById(category);
   const el = document.createElement('div');
   el.className = `pin${selected ? ' is-selected' : ''}${draft ? ' is-draft' : ''}`;
   el.style.setProperty('--pin', c.color);
-  el.innerHTML = `<span>${c.emoji}</span>${extra ? `<b class="pin-extra">+${extra}</b>` : ''}`;
+  el.innerHTML = `<span>${c.emoji}</span>${count > 1 ? `<b class="pin-count">${count}</b>` : extra ? `<b class="pin-extra">+${extra}</b>` : ''}`;
+  if (count > 1) el.classList.add('is-stack');
   return el;
 }
 
@@ -27,7 +28,7 @@ function supportsWebGL() {
   }
 }
 
-export default function MapView({ complaints, selectedId, placing, draftLatLng, flyTo, onPick, onDraftMove, onSelect }) {
+export default function MapView({ buildings, selectedId, placing, draftLatLng, flyTo, onPick, onDraftMove, onSelect }) {
   const elRef = useRef(null);
   const mapRef = useRef(null);
   const markersRef = useRef([]);
@@ -90,24 +91,27 @@ export default function MapView({ complaints, selectedId, placing, draftLatLng, 
     };
   }, [failed]);
 
-  // Complaint pins.
+  // One pin per building. The colour and icon come from the newest report; a number shows when there are several.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     markersRef.current.forEach((m) => m.remove());
-    markersRef.current = complaints.map((c) => {
-      const cats = categoriesOf(c);
-      const el = pinElement(cats[0], { selected: c.id === selectedId, extra: cats.length - 1 });
-      el.title = c.title;
-      if (c.sample) el.classList.add('is-sample');
-      if (c.id === selectedId) el.style.zIndex = 2;
+    markersRef.current = buildings.map((b) => {
+      const newest = b.reports[0];
+      const cats = categoriesOf(newest);
+      const isSelected = b.reports.some((r) => r.id === selectedId);
+      const count = b.reports.length;
+      const el = pinElement(cats[0], { selected: isSelected, extra: count > 1 ? 0 : cats.length - 1, count });
+      el.title = count > 1 ? `${b.address} · ${count} reports` : newest.title;
+      if (b.sample) el.classList.add('is-sample');
+      if (isSelected) el.style.zIndex = 2;
       el.addEventListener('click', (ev) => {
         ev.stopPropagation();
-        if (!live.current.placing) live.current.onSelect(c.id);
+        if (!live.current.placing) live.current.onSelect(b.apartments[0].reports[0].id);
       });
-      return new ml.Marker({ element: el }).setLngLat(toLngLat(c.latlng)).addTo(map);
+      return new ml.Marker({ element: el }).setLngLat(toLngLat(b.latlng)).addTo(map);
     });
-  }, [complaints, selectedId]);
+  }, [buildings, selectedId]);
 
   // The pin being placed for a new report. It can be dragged to fine-tune the spot.
   useEffect(() => {

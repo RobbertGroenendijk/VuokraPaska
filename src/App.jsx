@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MapView from './components/MapView.jsx';
 import SearchBox from './components/SearchBox.jsx';
 import ComplaintForm from './components/ComplaintForm.jsx';
-import ComplaintDetail from './components/ComplaintDetail.jsx';
+import BuildingView from './components/BuildingView.jsx';
+import { groupBuildings } from './lib/buildings.js';
 import { CATEGORIES, categoriesOf } from './lib/categories.js';
 import * as backend from './lib/backend.js';
 import { reverseGeocode } from './lib/geo.js';
@@ -18,9 +19,9 @@ function readSamplesOn() {
   }
 }
 
-function Sheet({ title, onClose, children }) {
+function Sheet({ title, onClose, children, className = '' }) {
   return (
-    <aside className="sheet" aria-label={title}>
+    <aside className={`sheet ${className}`} aria-label={title}>
       <header className="sheet-head">
         <h1>{title}</h1>
         <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
@@ -204,6 +205,7 @@ export default function App() {
   const [samplesOn, setSamplesOn] = useState(readSamplesOn);
   const [mode, setMode] = useState('browse'); // browse | placing | form | about | signin | account
   const [selectedId, setSelectedId] = useState(null);
+  const [justPostedId, setJustPostedId] = useState(null); // outlined in the building view
   const [draft, setDraft] = useState(null); // { latlng, address }
   const [filter, setFilter] = useState(null);
   const [flyTo, setFlyTo] = useState(null);
@@ -247,6 +249,9 @@ export default function App() {
   const reports = useMemo(() => (backend.isDemo && samplesOn ? [...complaints, ...SAMPLE_REPORTS] : complaints), [complaints, samplesOn]);
   const visible = useMemo(() => (filter ? reports.filter((c) => categoriesOf(c).includes(filter)) : reports), [reports, filter]);
   const selected = reports.find((c) => c.id === selectedId);
+  // One pin per building; a building groups its reports by apartment.
+  const buildings = useMemo(() => groupBuildings(visible), [visible]);
+  const selectedBuilding = selected && buildings.find((b) => b.reports.some((r) => r.id === selected.id));
 
   function toggleSamples(on) {
     try {
@@ -287,6 +292,7 @@ export default function App() {
     setFilter(null);
     setMode('browse');
     setSelectedId(saved.id);
+    setJustPostedId(saved.id);
     setFlyTo({ latlng: saved.latlng, t: Date.now() });
     setToast('Report posted');
   }
@@ -295,7 +301,9 @@ export default function App() {
     try {
       await backend.deleteReport(report);
       setComplaints((all) => all.filter((c) => c.id !== report.id));
-      setSelectedId(null);
+      // Stay on the building if it still has other reports.
+      const rest = selectedBuilding?.reports.filter((r) => r.id !== report.id) ?? [];
+      setSelectedId(rest[0]?.id ?? null);
       setToast('Report deleted');
     } catch (e) {
       setToast(e.message);
@@ -333,16 +341,20 @@ export default function App() {
     const c = reports.find((x) => x.id === id);
     setMode('browse');
     setSelectedId(id);
+    setJustPostedId(null);
     if (c) setFlyTo({ latlng: c.latlng, zoom: 17, t: Date.now() });
   }
 
-  const panelOpen = ['form', 'about', 'signin', 'settings'].includes(mode) || (mode === 'browse' && selected);
-  const isOwn = Boolean(selected && user && selected.userId === user.id);
+  const panelOpen = ['form', 'about', 'signin', 'settings'].includes(mode) || (mode === 'browse' && selectedBuilding);
+  const permissions = (c) => {
+    const isOwn = Boolean(user && c.userId === user.id);
+    return { isOwn, canDelete: !c.sample && (!backend.isLive || isOwn || isAdmin), canFlag: backend.isLive && !c.sample && !isOwn };
+  };
 
   return (
     <div className={`app${panelOpen ? ' has-panel' : ''}`}>
       <MapView
-        complaints={visible}
+        buildings={buildings}
         selectedId={selectedId}
         placing={mode === 'placing' || mode === 'form'}
         draftLatLng={draft?.latlng}
@@ -409,7 +421,7 @@ export default function App() {
         </div>
       )}
 
-      {mode === 'browse' && !selected && (
+      {mode === 'browse' && !selectedBuilding && (
         <>
           {reports.length === 0 && (
             <div className="empty-card">
@@ -428,19 +440,9 @@ export default function App() {
         </Sheet>
       )}
 
-      {mode === 'browse' && selected && (
-        <Sheet title="Report" onClose={closePanel}>
-          <ComplaintDetail
-            key={selected.id}
-            complaint={selected}
-            all={reports}
-            onSelect={select}
-            onDelete={handleDelete}
-            onFlag={handleFlag}
-            isOwn={isOwn}
-            canDelete={!selected.sample && (!backend.isLive || isOwn || isAdmin)}
-            canFlag={backend.isLive && !isOwn}
-          />
+      {mode === 'browse' && selectedBuilding && (
+        <Sheet title={selectedBuilding.reports.length === 1 ? 'Report' : 'Building'} onClose={closePanel} className="sheet-building">
+          <BuildingView building={selectedBuilding} focusId={selectedId} highlightId={justPostedId} permissions={permissions} onDelete={handleDelete} onFlag={handleFlag} />
         </Sheet>
       )}
 

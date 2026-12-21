@@ -25,10 +25,14 @@ const STREETS = {
   1: 'Esimerkkikatu 12', 2: 'Testikatu 4', 3: 'Mallitie 7', 4: 'Demokuja 3', 5: 'Esimerkkipolku 18', 6: 'Kokeilukatu 9',
   7: 'Harjoituskatu 21', 8: 'Mallikuja 2', 9: 'Testitie 15', 10: 'Esimerkkiraitti 6', 11: 'Demotie 30', 12: 'Kokeilutie 11',
   13: 'Mallipolku 5', 14: 'Testirinne 8', 15: 'Esimerkkilaituri 1', 16: 'Demopolku 14',
+  // More reports in the same buildings, to show apartments side by side.
+  17: 'Esimerkkikatu 12', 18: 'Esimerkkikatu 12', 19: 'Esimerkkikatu 12', 20: 'Esimerkkikatu 12',
+  21: 'Testikatu 4', 22: 'Testikatu 4', 23: 'Testikatu 4', 24: 'Demotie 30', 25: 'Demotie 30', 26: 'Demotie 30',
 };
 const UNITS = {
   1: 'B 23', 2: 'A 2', 3: 'C 41', 4: 'A 12', 5: 'B 7', 6: 'A 18', 7: 'D 30', 8: 'B 15', 9: 'C 5', 10: 'A 9', 11: 'F 64',
   12: 'B 3', 13: 'A 22', 14: 'C 11', 15: 'A 105', 16: 'E 48',
+  17: 'B 23', 18: 'A 4', 19: 'A 4', 20: 'C 41', 21: 'A 2', 22: 'B 11', 23: 'B 11', 24: 'F 61', 25: 'F 64', 26: '',
 };
 const POSTCODES = {
   Kallio: '00530', Sörnäinen: '00500', Kamppi: '00100', Punavuori: '00150', Töölö: '00250', Kruununhaka: '00170',
@@ -79,4 +83,38 @@ export const SAMPLE_REPORTS = [
     { viaAgency: true, agency: 'Demo Asunnot Oy' }),
   S(16, [60.2092, 25.1437], 'Vuosaari', ['mould', 'pests'], 'Silverfish and damp in the basement storage', '2025-09',
     'Everything stored in the basement storage room got mouldy and full of silverfish. The room was advertised as "dry storage".'),
+
+  // Esimerkkikatu 12, Kallio: three apartments, two of them with several reports.
+  S(17, [60.1846, 24.9489], 'Kallio', ['pests'], 'Cockroaches coming up the bathroom drain', '2026-04',
+    'Same flat as the mould. In spring cockroaches started coming up through the floor drain at night. Pest control came once; the housing company says the whole stairwell needs treatment.',
+    { ongoing: true }),
+  S(18, [60.1846, 24.9489], 'Kallio', ['noise'], 'Thin walls, you hear every word', '2025-05',
+    'You can hear the neighbours\' conversations and TV through the bedroom wall as if they were in the room. No insulation between flats.',
+    { whenEnd: '2026-01' }),
+  S(19, [60.1846, 24.9489], 'Kallio', ['heating', 'repairs'], 'Radiator thermostat broken for months', '2026-01',
+    'The thermostat on the living room radiator is stuck on full. Window open in January to cool the room. Reported three times.',
+    { whenEnd: '2026-04' }),
+  S(20, [60.1846, 24.9489], 'Kallio', ['landlord'], 'Viewing without notice', '2026-02',
+    'The landlord let himself in with prospective buyers while I was at work, no message beforehand. Found out from the muddy footprints.'),
+
+  // Testikatu 4, Sörnäinen: the bar downstairs bothers more than one flat.
+  S(21, [60.1876, 24.9612], 'Sörnäinen', ['noise'], 'Complained about the bar for a year, nothing changed', '2024-09',
+    'Before me the previous tenant also complained. The landlord promised soundproofing in the floor; it never happened.',
+    { whenEnd: '2025-08' }),
+  S(22, [60.1876, 24.9612], 'Sörnäinen', ['noise'], 'Smokers under the window every night', '2025-07',
+    'Second floor above the bar entrance. Shouting and cigarette smoke coming in until closing time. Cannot sleep with the window open in summer.',
+    { whenEnd: '2025-09' }),
+  S(23, [60.1876, 24.9612], 'Sörnäinen', ['repairs', 'water'], 'Shower drain blocked again and again', '2025-11',
+    'The shower drain blocks every few weeks and the bathroom floods. Maintenance clears it but the old pipe is never replaced.',
+    { ongoing: true }),
+
+  // Demotie 30, Kontula: several flats in the same block.
+  S(24, [60.2357, 25.0826], 'Kontula', ['heating'], 'Whole block cold during the freeze', '2026-01',
+    'When it was −20 °C the heating could not keep up. 15 °C in the bedroom for two weeks. Neighbours in F 64 had the same.'),
+  S(25, [60.2357, 25.0826], 'Kontula', ['mould'], 'Mould on the window frames', '2025-12',
+    'Condensation on the old windows every morning in winter and black spots growing on the frames.',
+    { whenEnd: '2026-03' }),
+  S(26, [60.2357, 25.0826], 'Kontula', ['pests'], 'Rats by the rubbish shelter', '2025-08',
+    'Rats around the bins in the yard every evening. The shelter door is broken and never closes.',
+    { ongoing: true }),
 ];

@@ -410,3 +410,54 @@ input.switch:disabled { opacity: 0.6; cursor: not-allowed; }
 .place strong { display: block; font-size: 16px; font-weight: 600; color: var(--ink); line-height: 1.35; }
 .place .unit { display: inline-block; margin-top: 5px; padding: 2px 9px; border-radius: 7px; background: var(--fill); font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .place + .meta { margin-top: 0; padding-left: 30px; }
+
+/* ---------- Buildings: one pin per address, apartments side by side ---------- */
+.pin-count {
+  position: absolute; top: -7px; right: -9px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
+  background: var(--accent); color: #fff; border: 2px solid #fff; font: 700 11px/16px 'Geist', system-ui, sans-serif; text-align: center;
+}
+/* A building with several reports looks like a small stack of pins. */
+.pin.is-stack { box-shadow: 3px -3px 0 -1px #fff, 3px -3px 0 1px color-mix(in srgb, var(--pin) 70%, #000), 0 2px 6px rgba(0, 0, 0, 0.25); }
+
+.sheet-building .sheet-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; padding-bottom: calc(env(safe-area-inset-bottom) + 12px); }
+.building { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.building .place { margin: 0 0 12px; }
+.building .place small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
+
+.apt-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px 10px; padding: 0 20px; flex: none; }
+.apt-tabs::-webkit-scrollbar { display: none; }
+.apt-tabs button {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: 999px;
+  background: var(--fill); font-size: 14px; font-weight: 600; color: var(--ink-2); transition: background 0.15s, color 0.15s;
+}
+.apt-tabs button span { font-size: 12px; font-weight: 600; color: var(--muted); }
+.apt-tabs button.is-on { background: var(--ink); color: var(--bg); }
+.apt-tabs button.is-on span { color: inherit; opacity: 0.65; }
+
+.apt-row {
+  position: relative; flex: 1 1 auto; min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 100%; gap: 10px;
+  overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none;
+  margin: 0 -20px; padding: 0 20px; scroll-padding: 0 20px;
+}
+.apt-row::-webkit-scrollbar { display: none; }
+/* With several apartments the next one peeks in from the side, so it's clear you can swipe. */
+.apt-row.is-multi { grid-auto-columns: calc(100% - 26px); }
+.apt-col {
+  min-height: 0; max-height: 100%; overflow-y: auto; overscroll-behavior-y: contain; scroll-snap-align: start; scroll-snap-type: y proximity;
+  background: var(--fill); border-radius: 18px; padding: 0 8px 8px;
+}
+.apt-head {
+  position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+  padding: 12px 6px 8px; background: var(--fill);
+}
+.apt-head strong { font-size: 15px; font-weight: 600; }
+.apt-head span { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.report-card { background: var(--solid); border-radius: 14px; padding: 14px; scroll-snap-align: start; scroll-margin-top: 44px; }
+.report-card + .report-card { margin-top: 8px; }
+.report-card.is-focused { box-shadow: 0 0 0 2px var(--accent); }
+.report-card h2 { font-size: 20px; margin: 10px 0 4px; }
+.report-card .meta { margin-bottom: 12px; }
+.report-card .story { font-size: 15px; }
+.report-card .posted { margin-top: 12px; }
+.report-card .detail-actions { margin: 6px 0 -6px -12px; }
+.building > .sample-note { flex: none; }
