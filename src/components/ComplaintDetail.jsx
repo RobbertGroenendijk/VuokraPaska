@@ -29,6 +29,7 @@ export default function ComplaintDetail({ complaint: c, all, onSelect, onDelete,
 
   return (
     <article className="detail">
+      {c.sample && <p className="sample-note">Example report: made up to show how the site works. Not a real complaint.</p>}
       <div className="badges">
         {categoriesOf(c).map((id) => {
           const cat = categoryById(id);

@@ -7,6 +7,16 @@ import { CATEGORIES, categoriesOf } from './lib/categories.js';
 import * as backend from './lib/backend.js';
 import { reverseGeocode } from './lib/geo.js';
 import { getChoice, setChoice } from './lib/theme.js';
+import { SAMPLE_REPORTS } from './lib/samples.js';
+
+const SAMPLES_KEY = 'vuokrapaska:samples';
+function readSamplesOn() {
+  try {
+    return localStorage.getItem(SAMPLES_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
 
 function Sheet({ title, onClose, children }) {
   return (
@@ -69,7 +79,7 @@ const THEMES = [
   { id: 'dark', label: 'Dark' },
 ];
 
-function Settings({ user, isAdmin, onSignOut, onError }) {
+function Settings({ user, isAdmin, onSignOut, onError, samplesOn, onSamples }) {
   const [theme, setTheme] = useState(getChoice);
   return (
     <div className="about">
@@ -114,6 +124,16 @@ function Settings({ user, isAdmin, onSignOut, onError }) {
         />
       </label>
       {!backend.isConfigured && <p className="fine">The shared server isn't connected yet, so only demo mode is available.</p>}
+
+      {backend.isDemo && (
+        <label className="switch-row setting">
+          <span>
+            <strong>Example reports</strong>
+            <small>Show {SAMPLE_REPORTS.length} made-up reports around Helsinki, so the map isn't empty while testing.</small>
+          </span>
+          <input type="checkbox" role="switch" className="switch" checked={samplesOn} onChange={(e) => onSamples(e.target.checked)} />
+        </label>
+      )}
 
       {backend.isLive && (
         <>
@@ -181,6 +201,7 @@ function About() {
 
 export default function App() {
   const [complaints, setComplaints] = useState([]);
+  const [samplesOn, setSamplesOn] = useState(readSamplesOn);
   const [mode, setMode] = useState('browse'); // browse | placing | form | about | signin | account
   const [selectedId, setSelectedId] = useState(null);
   const [draft, setDraft] = useState(null); // { latlng, address }
@@ -222,8 +243,18 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  const visible = useMemo(() => (filter ? complaints.filter((c) => categoriesOf(c).includes(filter)) : complaints), [complaints, filter]);
-  const selected = complaints.find((c) => c.id === selectedId);
+  // In demo mode, made-up example reports are added to the map (can be turned off in Settings).
+  const reports = useMemo(() => (backend.isDemo && samplesOn ? [...complaints, ...SAMPLE_REPORTS] : complaints), [complaints, samplesOn]);
+  const visible = useMemo(() => (filter ? reports.filter((c) => categoriesOf(c).includes(filter)) : reports), [reports, filter]);
+  const selected = reports.find((c) => c.id === selectedId);
+
+  function toggleSamples(on) {
+    try {
+      localStorage.setItem(SAMPLES_KEY, on ? '1' : '0');
+    } catch {}
+    setSamplesOn(on);
+    if (!on && selected?.sample) setSelectedId(null);
+  }
 
   const placeDraft = useCallback((latlng, knownAddress, { zoom, fly = true } = {}) => {
     const id = ++lookupId.current;
@@ -299,7 +330,7 @@ export default function App() {
   }
 
   function select(id) {
-    const c = complaints.find((x) => x.id === id);
+    const c = reports.find((x) => x.id === id);
     setMode('browse');
     setSelectedId(id);
     if (c) setFlyTo({ latlng: c.latlng, zoom: 17, t: Date.now() });
@@ -348,10 +379,10 @@ export default function App() {
         {mode === 'browse' && (
           <div className="filters" role="toolbar" aria-label="Filter by problem">
             <button type="button" className={`filter${!filter ? ' is-on' : ''}`} onClick={() => setFilter(null)}>
-              All <span className="count">{complaints.length}</span>
+              All <span className="count">{reports.length}</span>
             </button>
             {CATEGORIES.map((c) => {
-              const n = complaints.filter((x) => categoriesOf(x).includes(c.id)).length;
+              const n = reports.filter((x) => categoriesOf(x).includes(c.id)).length;
               return (
                 <button
                   type="button"
@@ -380,7 +411,7 @@ export default function App() {
 
       {mode === 'browse' && !selected && (
         <>
-          {complaints.length === 0 && (
+          {reports.length === 0 && (
             <div className="empty-card">
               <strong>No reports yet.</strong> Had a bad rental in Helsinki? Be the first to put it on the map.
             </div>
@@ -402,12 +433,12 @@ export default function App() {
           <ComplaintDetail
             key={selected.id}
             complaint={selected}
-            all={complaints}
+            all={reports}
             onSelect={select}
             onDelete={handleDelete}
             onFlag={handleFlag}
             isOwn={isOwn}
-            canDelete={!backend.isLive || isOwn || isAdmin}
+            canDelete={!selected.sample && (!backend.isLive || isOwn || isAdmin)}
             canFlag={backend.isLive && !isOwn}
           />
         </Sheet>
@@ -427,7 +458,7 @@ export default function App() {
 
       {mode === 'settings' && (
         <Sheet title="Settings" onClose={closePanel}>
-          <Settings user={user} isAdmin={isAdmin} onSignOut={handleSignOut} onError={setToast} />
+          <Settings user={user} isAdmin={isAdmin} onSignOut={handleSignOut} onError={setToast} samplesOn={samplesOn} onSamples={toggleSamples} />
         </Sheet>
       )}
 

@@ -99,6 +99,7 @@ export default function MapView({ complaints, selectedId, placing, draftLatLng, 
       const cats = categoriesOf(c);
       const el = pinElement(cats[0], { selected: c.id === selectedId, extra: cats.length - 1 });
       el.title = c.title;
+      if (c.sample) el.classList.add('is-sample');
       if (c.id === selectedId) el.style.zIndex = 2;
       el.addEventListener('click', (ev) => {
         ev.stopPropagation();

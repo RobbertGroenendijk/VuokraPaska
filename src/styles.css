@@ -401,3 +401,7 @@ input.switch:disabled { opacity: 0.6; cursor: not-allowed; }
 .field input:disabled { opacity: 0.5; }
 .check-row { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; color: var(--ink-2); cursor: pointer; }
 .field .check-row input { width: 18px; height: 18px; margin: 0; padding: 0; flex: none; accent-color: var(--accent); }
+.sample-note { margin: 0 0 14px; padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.45; background: color-mix(in srgb, #f59e0b 14%, transparent); color: var(--ink-2); }
+.pin.is-sample { opacity: 0.88; }
+.switch-row.setting + .switch-row.setting, .setting-col + .switch-row.setting { margin-top: 10px; }
+.setting.setting-col { align-items: stretch; }
