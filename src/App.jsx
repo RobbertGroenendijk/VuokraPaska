@@ -368,10 +368,6 @@ export default function App() {
         <div className="topbar">
           <button type="button" className="brand" onClick={() => setMode('about')} aria-label="About VuokraPaska">
             <img src="./icon.svg" alt="" />
-            <span>
-              VuokraPaska
-              <small>{backend.isDemo ? 'Helsinki · Demo' : 'Helsinki'}</small>
-            </span>
           </button>
           <SearchBox onPick={handleSearchPick} />
           <button type="button" className="account-btn" onClick={() => setMode('settings')} aria-label="Settings">
