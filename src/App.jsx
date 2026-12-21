@@ -3,6 +3,7 @@ import MapView from './components/MapView.jsx';
 import SearchBox from './components/SearchBox.jsx';
 import ComplaintForm from './components/ComplaintForm.jsx';
 import BuildingView from './components/BuildingView.jsx';
+import FlagDialog from './components/FlagDialog.jsx';
 import { groupBuildings } from './lib/buildings.js';
 import { CATEGORIES, categoriesOf } from './lib/categories.js';
 import * as backend from './lib/backend.js';
@@ -206,6 +207,8 @@ export default function App() {
   const [mode, setMode] = useState('browse'); // browse | placing | form | about | signin | account
   const [selectedId, setSelectedId] = useState(null);
   const [justPostedId, setJustPostedId] = useState(null); // outlined in the building view
+  const [flagTarget, setFlagTarget] = useState(null); // post being reported
+  const [flagged, setFlagged] = useState(() => backend.flaggedIds());
   const [draft, setDraft] = useState(null); // { latlng, address }
   const [filter, setFilter] = useState(null);
   const [flyTo, setFlyTo] = useState(null);
@@ -310,20 +313,21 @@ export default function App() {
     }
   }
 
-  async function handleFlag(report) {
-    if (!user) {
+  function handleFlag(report) {
+    // Shared reports can only be reported by signed-in users (stops abuse of the report button).
+    if (backend.isLive && !user) {
+      setToast('Sign in to report a post');
       setMode('signin');
-      return false;
+      return;
     }
-    const reason = prompt("What's wrong with this post? (optional)");
-    if (reason === null) return false;
-    try {
-      await backend.flagReport(report.id, reason);
-      return true;
-    } catch (e) {
-      setToast(e.message);
-      return false;
-    }
+    setFlagTarget(report);
+  }
+
+  async function sendFlag(reason) {
+    await backend.flagReport(flagTarget.id, reason);
+    setFlagged((s) => new Set(s).add(flagTarget.id));
+    setFlagTarget(null);
+    setToast('Thanks. The post will be checked.');
   }
 
   async function handleSignOut() {
@@ -348,7 +352,14 @@ export default function App() {
   const panelOpen = ['form', 'about', 'signin', 'settings'].includes(mode) || (mode === 'browse' && selectedBuilding);
   const permissions = (c) => {
     const isOwn = Boolean(user && c.userId === user.id);
-    return { isOwn, canDelete: !c.sample && (!backend.isLive || isOwn || isAdmin), canFlag: backend.isLive && !c.sample && !isOwn };
+    // In demo mode the browser's own posts are yours (you can delete them); everything else can be reported.
+    const ownDemo = backend.isDemo && !c.sample;
+    return {
+      isOwn,
+      canDelete: !c.sample && (backend.isDemo || isOwn || isAdmin),
+      canFlag: !isOwn && !ownDemo,
+      flagged: flagged.has(c.id),
+    };
   };
 
   return (
@@ -459,6 +470,8 @@ export default function App() {
           <Settings user={user} isAdmin={isAdmin} onSignOut={handleSignOut} onError={setToast} samplesOn={samplesOn} onSamples={toggleSamples} />
         </Sheet>
       )}
+
+      {flagTarget && <FlagDialog report={flagTarget} onSend={sendFlag} onClose={() => setFlagTarget(null)} />}
 
       {toast && (
         <div className="toast" role="status">

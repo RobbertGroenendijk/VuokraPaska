@@ -19,10 +19,9 @@ export function formatPeriod(c) {
 
 // One report, shown as a card inside the building view (the building and apartment are shown above it).
 // isOwn: the signed-in user wrote it. canDelete: own report, admin, or demo mode. canFlag: someone else's report.
-export default function ComplaintDetail({ complaint: c, onDelete, onFlag, isOwn, canDelete, canFlag, focused }) {
+export default function ComplaintDetail({ complaint: c, onDelete, onFlag, isOwn, canDelete, canFlag, flagged, focused }) {
   const [photo, setPhoto] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [flagged, setFlagged] = useState(false);
 
   return (
     <article className={`detail report-card${focused ? ' is-focused' : ''}`} data-report={c.id}>
@@ -85,8 +84,11 @@ export default function ComplaintDetail({ complaint: c, onDelete, onFlag, isOwn,
             </button>
           )}
           {canFlag && (
-            <button type="button" className="btn btn-quiet" disabled={flagged} onClick={async () => (await onFlag(c)) && setFlagged(true)}>
-              {flagged ? 'Thanks, we will take a look' : 'Report this post'}
+            <button type="button" className="btn btn-quiet btn-flag" disabled={flagged} onClick={() => onFlag(c)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 21V4m0 0h11l-2 4 2 4H5" />
+              </svg>
+              {flagged ? 'Reported' : 'Report this post'}
             </button>
           )}
         </div>

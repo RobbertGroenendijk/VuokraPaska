@@ -145,9 +145,32 @@ export async function deleteReport(report) {
   if (paths.length) await sb().storage.from(BUCKET).remove(paths);
 }
 
+// Posts this browser has reported, so the button can show "Reported" after a reload.
+const FLAGGED_KEY = 'vuokrapaska:flagged';
+export function flaggedIds() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(FLAGGED_KEY) || '[]'));
+  } catch {
+    return new Set();
+  }
+}
+
+// Reports a post that breaks the rules. Live: saved for the admin in Supabase (needs sign-in).
+// Demo mode: kept in this browser only, so the flow can be tried out.
 export async function flagReport(reportId, reason) {
-  const { error } = await sb().from('report_flags').insert({ report_id: reportId, reason: reason.slice(0, 500) });
-  if (error && error.code !== '23505') throw new Error(friendly(error)); // 23505: already flagged by this user
+  if (isLive) {
+    const { error } = await sb().from('report_flags').insert({ report_id: reportId, reason: reason.slice(0, 500) });
+    if (error && error.code !== '23505') throw new Error(friendly(error)); // 23505: already reported by this user
+  } else {
+    try {
+      const list = JSON.parse(localStorage.getItem('vuokrapaska:demo-flags') || '[]');
+      list.push({ reportId, reason, at: new Date().toISOString() });
+      localStorage.setItem('vuokrapaska:demo-flags', JSON.stringify(list));
+    } catch {}
+  }
+  try {
+    localStorage.setItem(FLAGGED_KEY, JSON.stringify([...flaggedIds(), reportId]));
+  } catch {}
 }
 
 // ---------- Sign-in ----------
