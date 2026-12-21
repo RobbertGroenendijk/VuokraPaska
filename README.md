@@ -9,7 +9,7 @@ Live: https://robbertgroenendijk.github.io/VuokraPaska/
 - **Map of Helsinki**: a minimal vector map (MapLibre GL + OpenFreeMap Positron, recoloured in `src/lib/mapStyle.js`) that follows light/dark mode, limited to the city area.
 - **Address search** inside Helsinki (OpenStreetMap Nominatim).
 - **Report a problem**: tap the building or search its address, drag the pin to adjust, and the street address fills in by itself.
-- **Report form**: category, title, month it happened, story, staircase/apartment, and up to 12 photos, videos or audio files. Sound can be recorded straight from the microphone (max 2 min). Large photos are shrunk before saving.
+- **Report form**: one or more problem types, title, one month or a period (or still ongoing), story, staircase/apartment, optional agency, and up to 3 files: photos, 1 video (max 30 s, 15 MB) or sound clips (recorded at speech quality, max 2 min). Photos are re-saved as WebP at max 1600 px (~150–250 KB), which also strips hidden GPS data.
 - **Report view** with photo lightbox, video and audio players, and a list of other reports at the same address (within 40 m).
 - **Filter** the map by problem type.
 - Works on phones (bottom sheet) and desktops (side panel), light and dark mode.

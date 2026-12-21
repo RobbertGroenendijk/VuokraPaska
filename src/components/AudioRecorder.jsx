@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { AUDIO_BITS_PER_SECOND } from '../lib/media.js';
 
 const MAX_SECONDS = 120;
 
@@ -23,7 +24,12 @@ export default function AudioRecorder({ onDone, disabled }) {
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const rec = new MediaRecorder(stream);
+      let rec;
+      try {
+        rec = new MediaRecorder(stream, { audioBitsPerSecond: AUDIO_BITS_PER_SECOND });
+      } catch {
+        rec = new MediaRecorder(stream);
+      }
       const chunks = [];
       rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       rec.onstop = () => {

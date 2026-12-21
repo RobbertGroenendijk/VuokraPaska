@@ -19,7 +19,7 @@ create table if not exists public.reports (
   title       text not null check (char_length(title) between 1 and 90),
   happened_on text check (happened_on ~ '^\d{4}-\d{2}$'),
   story       text not null check (char_length(story) between 20 and 5000),
-  media       jsonb not null default '[]'::jsonb check (jsonb_typeof(media) = 'array' and jsonb_array_length(media) <= 12),
+  media       jsonb not null default '[]'::jsonb check (jsonb_typeof(media) = 'array' and jsonb_array_length(media) <= 3),
   hidden      boolean not null default false
 );
 create index if not exists reports_created_at_idx on public.reports (created_at desc);
@@ -32,6 +32,10 @@ alter table public.reports add constraint reports_categories_check check (
   and categories <@ array['mould', 'pests', 'heating', 'water', 'noise', 'landlord', 'repairs', 'other']::text[]
   and category = categories[1]
 );
+
+-- At most 3 photos/videos/sound clips per report (keeps storage small).
+alter table public.reports drop constraint if exists reports_media_check;
+alter table public.reports add constraint reports_media_check check (jsonb_typeof(media) = 'array' and jsonb_array_length(media) <= 3);
 
 -- When it happened: one month (happened_on), a period (happened_on – happened_until), or ongoing since happened_on.
 alter table public.reports add column if not exists happened_until text check (happened_until ~ '^\d{4}-\d{2}$');
@@ -142,7 +146,7 @@ create policy "Admins can clear flags" on public.report_flags
 -- Photo, video and sound storage. Files go in a folder named after the user's id.
 -------------------------------------------------------------------------------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('report-media', 'report-media', true, 52428800, array['image/*', 'video/*', 'audio/*'])
+values ('report-media', 'report-media', true, 15728640, array['image/*', 'video/*', 'audio/*'])
 on conflict (id) do update
   set public = excluded.public,
       file_size_limit = excluded.file_size_limit,

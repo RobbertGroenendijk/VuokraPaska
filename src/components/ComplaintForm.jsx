@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CATEGORIES } from '../lib/categories.js';
-import { MAX_BYTES, MAX_FILES, formatBytes, kindOf, prepareImage, uid } from '../lib/media.js';
+import { MAX_BYTES, MAX_FILES, MAX_TOTAL_BYTES, MAX_VIDEOS, MAX_VIDEO_SECONDS, formatBytes, kindOf, prepareImage, uid, videoDuration } from '../lib/media.js';
 import { MediaItem } from './Media.jsx';
 import AudioRecorder from './AudioRecorder.jsx';
 
@@ -33,25 +33,51 @@ export default function ComplaintForm({ latlng, suggestedAddress, onSubmit, onCa
 
   async function addFiles(files) {
     setMediaError('');
-    const next = [];
+    const all = [...media];
+    const problems = [];
     for (const file of files) {
       const kind = kindOf(file.type);
       if (!kind) {
-        setMediaError(`${file.name} isn't a photo, video or audio file.`);
+        problems.push(`${file.name} isn't a photo, video or audio file.`);
         continue;
       }
-      if (file.size > MAX_BYTES) {
-        setMediaError(`${file.name} is ${formatBytes(file.size)}. The limit is ${formatBytes(MAX_BYTES)} per file.`);
+      if (all.length >= MAX_FILES) {
+        problems.push(`You can add up to ${MAX_FILES} files per report.`);
+        break;
+      }
+      if (file.size > MAX_BYTES[kind]) {
+        problems.push(`${file.name} is ${formatBytes(file.size)}. The limit for ${kind === 'image' ? 'photos' : kind === 'video' ? 'videos' : 'sound files'} is ${formatBytes(MAX_BYTES[kind])}.`);
         continue;
       }
-      const blob = kind === 'image' ? await prepareImage(file) : file;
-      next.push({ id: uid(), kind, name: file.name, type: blob.type || file.type, size: blob.size, blob });
+      if (kind === 'video') {
+        if (all.filter((m) => m.kind === 'video').length >= MAX_VIDEOS) {
+          problems.push('You can add one video per report.');
+          continue;
+        }
+        const seconds = await videoDuration(file);
+        if (seconds > MAX_VIDEO_SECONDS + 0.5) {
+          problems.push(`${file.name} is ${Math.round(seconds)} seconds long. Videos can be up to ${MAX_VIDEO_SECONDS} seconds.`);
+          continue;
+        }
+      }
+      let blob = file;
+      if (kind === 'image') {
+        try {
+          blob = await prepareImage(file);
+        } catch (e) {
+          problems.push(e.message);
+          continue;
+        }
+      }
+      const total = all.reduce((sum, m) => sum + m.size, 0) + blob.size;
+      if (total > MAX_TOTAL_BYTES) {
+        problems.push(`Adding ${file.name} would go over ${formatBytes(MAX_TOTAL_BYTES)} for this report.`);
+        continue;
+      }
+      all.push({ id: uid(), kind, name: file.name, type: blob.type || file.type, size: blob.size, blob });
     }
-    setMedia((m) => {
-      const all = [...m, ...next];
-      if (all.length > MAX_FILES) setMediaError(`You can add up to ${MAX_FILES} files.`);
-      return all.slice(0, MAX_FILES);
-    });
+    setMedia(all);
+    if (problems.length) setMediaError(problems.join(' '));
   }
 
   function addRecording(blob) {
@@ -221,8 +247,12 @@ export default function ComplaintForm({ latlng, suggestedAddress, onSubmit, onCa
 
       <div className="field">
         <span className="label">
-          Photos, video or sound <span className="optional">optional</span>
+          Photos, video or sound <span className="optional">optional · {media.length}/{MAX_FILES}</span>
         </span>
+        <p className="hint">
+          Up to {MAX_FILES} files: photos, {MAX_VIDEOS} video of max {MAX_VIDEO_SECONDS} seconds, or sound clips. Photos are made smaller
+          automatically and their hidden location data is removed.
+        </p>
         {media.length > 0 && (
           <div className="media-grid is-editing">
             {media.map((m) => (
