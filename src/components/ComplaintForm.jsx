@@ -12,6 +12,8 @@ export default function ComplaintForm({ latlng, suggestedAddress, onSubmit, onCa
   const [unit, setUnit] = useState('');
   const [viaAgency, setViaAgency] = useState(false);
   const [agency, setAgency] = useState('');
+  const [disputeFiled, setDisputeFiled] = useState(false);
+  const [disputeUrl, setDisputeUrl] = useState('');
   const [title, setTitle] = useState('');
   const [categories, setCategories] = useState([]);
   const [when, setWhen] = useState(thisMonth());
@@ -92,6 +94,8 @@ export default function ComplaintForm({ latlng, suggestedAddress, onSubmit, onCa
     if (!title.trim()) errs.title = 'Give the report a short title.';
     if (!categories.length) errs.category = 'Pick at least one problem.';
     if (!when) errs.when = 'Pick a month.';
+    if (disputeFiled && disputeUrl.trim() && !/^https?:\/\/\S+\.\S+/i.test(disputeUrl.trim()))
+      errs.dispute = 'The link should start with https:// — or leave it empty.';
     else if (whenMode === 'period' && !ongoing && (!whenEnd || whenEnd < when)) errs.when = 'The end month must be the same as or after the start month.';
     if (story.trim().length < 20) errs.story = 'Tell a bit more, at least a couple of sentences.';
     if (!agree) errs.agree = 'Please confirm before posting.';
@@ -109,6 +113,8 @@ export default function ComplaintForm({ latlng, suggestedAddress, onSubmit, onCa
         unit: unit.trim(),
         viaAgency,
         agency: viaAgency ? agency.trim() : '',
+        disputeFiled,
+        disputeUrl: disputeFiled ? disputeUrl.trim() : '',
         title: title.trim(),
         category: categories[0],
         categories,
@@ -243,6 +249,31 @@ export default function ComplaintForm({ latlng, suggestedAddress, onSubmit, onCa
         />
         <p className="hint">{story.length}/5000</p>
         {errors.story && <p className="field-error">{errors.story}</p>}
+      </div>
+
+      <div className="field" data-field="dispute">
+        <label className="switch-row">
+          <span>
+            Filed with the Consumer Disputes Board? <span className="optional">optional</span>
+            <small className="hint switch-hint">Kuluttajariitalautakunta (KRIL)</small>
+          </span>
+          <input type="checkbox" role="switch" className="switch" checked={disputeFiled} onChange={(e) => setDisputeFiled(e.target.checked)} />
+        </label>
+        {disputeFiled && (
+          <>
+            <input
+              aria-label="Link to the case"
+              type="url"
+              inputMode="url"
+              value={disputeUrl}
+              maxLength={300}
+              placeholder="Link to the case or decision (optional), https://…"
+              onChange={(e) => setDisputeUrl(e.target.value)}
+            />
+            <p className="hint">For example the board's published decision. Leave empty if there's no public link yet.</p>
+          </>
+        )}
+        {errors.dispute && <p className="field-error">{errors.dispute}</p>}
       </div>
 
       <div className="field">

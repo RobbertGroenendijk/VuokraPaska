@@ -17,6 +17,16 @@ export function formatPeriod(c) {
   return `${start} – ${formatMonth(c.whenEnd)}`;
 }
 
+// Only plain web links are shown (never javascript: or other schemes).
+function safeUrl(url) {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
 // One report, shown as a card inside the building view (the building and apartment are shown above it).
 // isOwn: the signed-in user wrote it. canDelete: own report, admin, or demo mode. canFlag: someone else's report.
 export default function ComplaintDetail({ complaint: c, onDelete, onFlag, isOwn, canDelete, canFlag, flagged, focused }) {
@@ -38,12 +48,27 @@ export default function ComplaintDetail({ complaint: c, onDelete, onFlag, isOwn,
       <h2>{c.title}</h2>
       <p className="meta">{formatPeriod(c)}</p>
 
-      {c.viaAgency && (
+      {(c.viaAgency || c.disputeFiled) && (
         <dl className="facts">
-          <div>
-            <dt>Agency</dt>
-            <dd>{c.agency || 'Yes, name not given'}</dd>
-          </div>
+          {c.viaAgency && (
+            <div>
+              <dt>Agency</dt>
+              <dd>{c.agency || 'Yes, name not given'}</dd>
+            </div>
+          )}
+          {c.disputeFiled && (
+            <div className="fact-dispute">
+              <dt>Consumer Disputes Board</dt>
+              <dd>
+                Complaint filed
+                {safeUrl(c.disputeUrl) && (
+                  <a href={safeUrl(c.disputeUrl)} target="_blank" rel="noopener noreferrer nofollow ugc">
+                    View case ↗
+                  </a>
+                )}
+              </dd>
+            </div>
+          )}
         </dl>
       )}
 

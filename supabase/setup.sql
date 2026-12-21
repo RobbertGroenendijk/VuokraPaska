@@ -37,6 +37,10 @@ alter table public.reports add constraint reports_categories_check check (
 alter table public.reports drop constraint if exists reports_media_check;
 alter table public.reports add constraint reports_media_check check (jsonb_typeof(media) = 'array' and jsonb_array_length(media) <= 3);
 
+-- Complaint filed with the Consumer Disputes Board (Kuluttajariitalautakunta), with an optional link to the case.
+alter table public.reports add column if not exists dispute_filed boolean not null default false;
+alter table public.reports add column if not exists dispute_url text check (dispute_url ~* '^https?://' and char_length(dispute_url) <= 300);
+
 -- When it happened: one month (happened_on), a period (happened_on – happened_until), or ongoing since happened_on.
 alter table public.reports add column if not exists happened_until text check (happened_until ~ '^\d{4}-\d{2}$');
 alter table public.reports add column if not exists ongoing boolean not null default false;

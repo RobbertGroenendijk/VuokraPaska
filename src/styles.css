@@ -489,3 +489,7 @@ input.switch:disabled { opacity: 0.6; cursor: not-allowed; }
 .dialog-note:focus { background: var(--solid); box-shadow: 0 0 0 2px var(--accent), 0 0 0 5px var(--ring); }
 .dialog-actions { display: flex; gap: 8px; margin-top: 14px; }
 .dialog-actions .btn-primary { flex: 1; }
+.switch-row .switch-hint { display: block; margin-top: 2px; font-weight: 400; }
+.fact-dispute dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.fact-dispute a { font-size: 14px; font-weight: 600; color: var(--accent); text-decoration: none; }
+.fact-dispute a:hover { text-decoration: underline; }
