@@ -9,14 +9,19 @@ import { isDark, onThemeChange } from '../lib/theme.js';
 const ml = window.maplibregl;
 const toLngLat = ([lat, lng]) => [lng, lat];
 
-function pinElement(category, { selected = false, draft = false, extra = 0, count = 1 } = {}) {
+// MapLibre moves a marker by setting a CSS transform on its element. So the element we hand to MapLibre is a
+// plain wrapper, and all our styling and animation (hover, selected, ripple) lives on the .pin inside it.
+// Animating the wrapper's transform would make pins drift behind the map while it moves.
+function pinElement(category, { selected = false, draft = false, extra = 0, count = 1, sample = false } = {}) {
   const c = draft ? { emoji: '+', color: '#ff4f3a' } : categoryById(category);
-  const el = document.createElement('div');
-  el.className = `pin${selected ? ' is-selected' : ''}${draft ? ' is-draft' : ''}`;
-  el.style.setProperty('--pin', c.color);
-  el.innerHTML = `<span>${c.emoji}</span>${count > 1 ? `<b class="pin-count">${count}</b>` : extra ? `<b class="pin-extra">+${extra}</b>` : ''}`;
-  if (count > 1) el.classList.add('is-stack');
-  return el;
+  const wrap = document.createElement('div');
+  wrap.className = 'pin-wrap';
+  const pin = document.createElement('div');
+  pin.className = `pin${selected ? ' is-selected' : ''}${draft ? ' is-draft' : ''}${count > 1 ? ' is-stack' : ''}${sample ? ' is-sample' : ''}`;
+  pin.style.setProperty('--pin', c.color);
+  pin.innerHTML = `<span>${c.emoji}</span>${count > 1 ? `<b class="pin-count">${count}</b>` : extra ? `<b class="pin-extra">+${extra}</b>` : ''}`;
+  wrap.appendChild(pin);
+  return wrap;
 }
 
 function supportsWebGL() {
@@ -101,9 +106,8 @@ export default function MapView({ buildings, selectedId, placing, draftLatLng, f
       const cats = categoriesOf(newest);
       const isSelected = b.reports.some((r) => r.id === selectedId);
       const count = b.reports.length;
-      const el = pinElement(cats[0], { selected: isSelected, extra: count > 1 ? 0 : cats.length - 1, count });
+      const el = pinElement(cats[0], { selected: isSelected, extra: count > 1 ? 0 : cats.length - 1, count, sample: b.sample });
       el.title = count > 1 ? `${b.address} · ${count} reports` : newest.title;
-      if (b.sample) el.classList.add('is-sample');
       if (isSelected) el.style.zIndex = 2;
       el.addEventListener('click', (ev) => {
         ev.stopPropagation();

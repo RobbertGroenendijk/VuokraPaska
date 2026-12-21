@@ -461,3 +461,4 @@ input.switch:disabled { opacity: 0.6; cursor: not-allowed; }
 .report-card .posted { margin-top: 12px; }
 .report-card .detail-actions { margin: 6px 0 -6px -12px; }
 .building > .sample-note { flex: none; }
+.pin-wrap { width: 34px; height: 34px; cursor: pointer; }
