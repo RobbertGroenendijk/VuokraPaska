@@ -405,3 +405,8 @@ input.switch:disabled { opacity: 0.6; cursor: not-allowed; }
 .pin.is-sample { opacity: 0.88; }
 .switch-row.setting + .switch-row.setting, .setting-col + .switch-row.setting { margin-top: 10px; }
 .setting.setting-col { align-items: stretch; }
+.place { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 6px; }
+.place svg { width: 20px; height: 20px; flex: none; margin-top: 1px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.place strong { display: block; font-size: 16px; font-weight: 600; color: var(--ink); line-height: 1.35; }
+.place .unit { display: inline-block; margin-top: 5px; padding: 2px 9px; border-radius: 7px; background: var(--fill); font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.place + .meta { margin-top: 0; padding-left: 30px; }

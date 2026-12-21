@@ -41,11 +41,17 @@ export default function ComplaintDetail({ complaint: c, all, onSelect, onDelete,
         })}
       </div>
       <h2>{c.title}</h2>
-      <p className="meta">
-        {[c.address, c.unit].filter(Boolean).join(' · ') || 'Address not given'}
-        <br />
-        {formatPeriod(c)}
-      </p>
+      <div className="place">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" />
+          <circle cx="12" cy="10" r="2.5" />
+        </svg>
+        <div>
+          <strong>{c.address || 'Address not given'}</strong>
+          {c.unit && <span className="unit">Apartment {c.unit}</span>}
+        </div>
+      </div>
+      <p className="meta">{formatPeriod(c)}</p>
 
       {c.viaAgency && (
         <dl className="facts">
@@ -84,7 +90,7 @@ export default function ComplaintDetail({ complaint: c, all, onSelect, onDelete,
                     <span>{oc.emoji}</span>
                     <span>
                       <strong>{o.title}</strong>
-                      <small>{formatPeriod(o)}</small>
+                      <small>{[o.unit && `Apt ${o.unit}`, formatPeriod(o)].filter(Boolean).join(' · ')}</small>
                     </span>
                   </button>
                 </li>

@@ -1,12 +1,12 @@
 // Made-up example reports, shown only in demo mode so the map isn't empty.
-// They use neighbourhoods rather than street addresses and invented agency names,
-// so they can't be mistaken for real complaints about a real building.
+// They use invented street and agency names, so they can't be mistaken for real complaints about a real building.
 const S = (id, latlng, area, categories, title, when, story, extra = {}) => ({
+  // Street names are invented (esimerkki = example, testi = test, malli = model, demo), so no real building is named.
   id: `sample-${id}`,
   sample: true,
   latlng,
-  address: `${area} (example)`,
-  unit: '',
+  address: `${STREETS[id]}, ${POSTCODES[area]} ${area}`,
+  unit: UNITS[id],
   viaAgency: false,
   agency: '',
   category: categories[0],
@@ -20,6 +20,21 @@ const S = (id, latlng, area, categories, title, when, story, extra = {}) => ({
   createdAt: `2026-${String((id % 11) + 1).padStart(2, '0')}-1${id % 9}T12:00:00.000Z`,
   ...extra,
 });
+
+const STREETS = {
+  1: 'Esimerkkikatu 12', 2: 'Testikatu 4', 3: 'Mallitie 7', 4: 'Demokuja 3', 5: 'Esimerkkipolku 18', 6: 'Kokeilukatu 9',
+  7: 'Harjoituskatu 21', 8: 'Mallikuja 2', 9: 'Testitie 15', 10: 'Esimerkkiraitti 6', 11: 'Demotie 30', 12: 'Kokeilutie 11',
+  13: 'Mallipolku 5', 14: 'Testirinne 8', 15: 'Esimerkkilaituri 1', 16: 'Demopolku 14',
+};
+const UNITS = {
+  1: 'B 23', 2: 'A 2', 3: 'C 41', 4: 'A 12', 5: 'B 7', 6: 'A 18', 7: 'D 30', 8: 'B 15', 9: 'C 5', 10: 'A 9', 11: 'F 64',
+  12: 'B 3', 13: 'A 22', 14: 'C 11', 15: 'A 105', 16: 'E 48',
+};
+const POSTCODES = {
+  Kallio: '00530', Sörnäinen: '00500', Kamppi: '00100', Punavuori: '00150', Töölö: '00250', Kruununhaka: '00170',
+  Vallila: '00550', Pasila: '00520', Herttoniemi: '00800', Itäkeskus: '00930', Kontula: '00940', Malmi: '00700',
+  Lauttasaari: '00200', Arabianranta: '00560', Jätkäsaari: '00220', Vuosaari: '00980',
+};
 
 export const SAMPLE_REPORTS = [
   S(1, [60.1846, 24.9489], 'Kallio', ['mould', 'water'], 'Black mould behind the bathroom panel', '2025-11',
